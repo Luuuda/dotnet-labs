@@ -13,6 +13,7 @@ namespace Platform.Aggregator.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/aggregator")]
+[Microsoft.AspNetCore.Authorization.Authorize]   // Лаб. 09: лише користувач з валідним JWT (через Gateway); до сервісів — токен Client Credentials
 [Produces("application/json")]
 public sealed class AggregatorController(ServiceSourcesFactory sourcesFactory, AggregateCache cache, ILoggerFactory loggers,
     AggregatorMetrics metrics) : ControllerBase
