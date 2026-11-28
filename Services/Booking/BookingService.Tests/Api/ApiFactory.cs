@@ -11,4 +11,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (!string.IsNullOrWhiteSpace(TestDatabase.ConnectionString))
             Environment.SetEnvironmentVariable("ConnectionStrings__CinemaBookingDb", TestDatabase.ConnectionString);
     }
+
+    /// <summary>Лаб. 09: кожен клієнт тесту — з Bearer-токеном адміністратора (див. <see cref="TestJwt"/>).</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestJwt.Create());
+    }
 }

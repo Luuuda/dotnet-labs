@@ -4,12 +4,15 @@ using CatalogService.Api.Metrics;
 using CatalogService.Bll.Dtos;
 using CatalogService.Bll.Services;
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Platform.ServiceDefaults.Security;
 
 namespace CatalogService.Api.Controllers;
 
 /// <summary>Фільми. Контролер не звертається до DbContext — лише до IMovieService.</summary>
 [ApiController]
+[Authorize]   // Лаб. 09: лише з валідним JWT; кожен endpoint — [RequirePermission] (Ч. 3) і scope-політика (Ч. 2)
 [Route("api/movies")]
 [Produces("application/json")]
 // Лаб. 07: операції запису вимірюються CatalogMetrics.MeasureAsync (і невдалі теж) і після успіху
@@ -20,6 +23,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     /// Список фільмів з пагінацією, фільтрацією та сортуванням (виконується в SQL: WHERE / ORDER BY / OFFSET-FETCH).
     /// Метадані — у тілі та в заголовках X-Total-Count і X-Pagination.
     /// </summary>
+    [RequirePermission(Permissions.Products.Read)]
+    [Authorize(Policy = "products.read")]
     [HttpGet]
     [ProducesResponseType<PagedResult<MovieListItemDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -33,6 +38,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     }
 
     /// <summary>Картка фільму: деталі, жанри, найближчі сеанси (Eager Loading — один SQL-запит).</summary>
+    [RequirePermission(Permissions.Products.Read)]
+    [Authorize(Policy = "products.read")]
     [HttpGet("{id:int}")]
     [ProducesResponseType<MovieDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -40,6 +47,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
         => Ok(await movies.GetByIdAsync(id, ct));
 
     /// <summary>Додати фільм. Повторне створення з тією самою назвою та роком — 409.</summary>
+    [RequirePermission(Permissions.Products.Create)]
+    [Authorize(Policy = "products.write")]
     [HttpPost]
     [ProducesResponseType<MovieDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -56,6 +65,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     }
 
     /// <summary>Оновити фільм (потрібен rowVersion з GET; застаріла версія — 409).</summary>
+    [RequirePermission(Permissions.Products.Update)]
+    [Authorize(Policy = "products.write")]
     [HttpPut("{id:int}")]
     [ProducesResponseType<MovieDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -71,6 +82,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     }
 
     /// <summary>Видалити фільм (soft delete). Якщо є заплановані сеанси — 409.</summary>
+    [RequirePermission(Permissions.Products.Delete)]
+    [Authorize(Policy = "products.write")]
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -84,7 +97,26 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
         return NoContent();
     }
 
+    /// <summary>
+    /// Лаб. 09: опублікувати фільм (POST /products/{id}/publish з матриці): admin і manager — так, user і guest — 403.
+    /// Повторна публікація нічого не змінює (200).
+    /// </summary>
+    [RequirePermission(Permissions.Products.Publish)]
+    [Authorize(Policy = "products.write")]
+    [HttpPost("{id:int}/publish")]
+    [ProducesResponseType<MovieDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MovieDto>> Publish(int id, CancellationToken ct)
+    {
+        var movie = await metrics.MeasureAsync("movie_publish", () => movies.PublishAsync(id, ct));
+        Activity.Current?.SetTag("movie.id", id);
+        logger.LogInformation("API: фільм {MovieId} опубліковано ({User})", id, User.UserName());
+        return Ok(movie);
+    }
+
     /// <summary>Прив'язати жанр (запис у проміжну сутність MovieGenres з AddedAt). Дубль — 409.</summary>
+    [RequirePermission(Permissions.Products.Update)]
+    [Authorize(Policy = "products.write")]
     [HttpPost("{id:int}/genres")]
     [ProducesResponseType<MovieDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -100,6 +132,8 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     }
 
     /// <summary>Відв'язати жанр.</summary>
+    [RequirePermission(Permissions.Products.Update)]
+    [Authorize(Policy = "products.write")]
     [HttpDelete("{id:int}/genres/{genreId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

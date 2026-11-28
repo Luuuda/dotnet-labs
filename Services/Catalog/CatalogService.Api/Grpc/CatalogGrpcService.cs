@@ -11,6 +11,9 @@ namespace CatalogService.Api.Grpc;
 /// IMovieService / IScreeningService (з дворівневим кешем), перетворює DTO на повідомлення, а доменні винятки —
 /// на RpcException з правильним StatusCode (NotFound, InvalidArgument), а не Unknown / Internal.
 /// </summary>
+// Лаб. 09, Ч. 2: gRPC викликає Aggregator з токеном Client Credentials (IdentityServer, client aggregator_service):
+// scope-based політика «products.read». gRPC Health (grpc.health.v1) лишається без автентифікації — для перевірок готовності.
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "products.read")]
 public sealed class CatalogGrpcService(IMovieService movies, IScreeningService screenings, ILogger<CatalogGrpcService> logger)
     : CatalogService.Grpc.CatalogGrpc.CatalogGrpcBase
 {

@@ -75,6 +75,7 @@ public static class DbInitializer
         {
             if (existing.Any(e => e.ReleaseYear == s.Year && (e.Title == s.Title || e.DurationMinutes == s.Duration))) continue;   // find-or-create
             var movie = new Movie(s.Title, s.Original, s.Year, s.Duration, s.Age);
+            movie.Publish(DateTime.UtcNow);                       // Лаб. 09: стартові фільми одразу опубліковані
             movie.SetDetails(s.Description, s.Director, s.Country, s.Language);
             foreach (var (slug, primary, addedAt) in s.Genres)
                 movie.AddGenre(genres[slug], primary, DateTime.Parse(addedAt));

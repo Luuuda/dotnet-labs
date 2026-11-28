@@ -84,6 +84,32 @@ public sealed class BookingRepository(SqlConnection connection, Func<SqlTransact
         return (IReadOnlyList<BookingSummary>)rows.AsList();
     }, ct);
 
+    public Task<IReadOnlyList<BookingSummary>> GetPageAsync(
+        string? ownerEmail, string? status, int page, int pageSize, CancellationToken ct = default) => ExecuteAsync(async () =>
+    {
+        var rows = await Connection.QueryAsync<BookingSummary>(Command("""
+            SELECT v.BookingId, v.Status, v.CreatedAt, v.PromoCode, v.TicketsCount, v.TotalAmount, v.PaidAmount,
+                   v.FirstStartsAt, COUNT(*) OVER () AS TotalCount
+            FROM dbo.vw_BookingSummary v
+            JOIN dbo.Customers c ON c.Id = v.CustomerId
+            LEFT JOIN dbo.BookingDetails d ON d.BookingId = v.BookingId
+            WHERE (@OwnerEmail IS NULL OR c.Email = @OwnerEmail OR d.ContactEmail = @OwnerEmail)
+              AND (@Status IS NULL OR v.Status = @Status)
+            ORDER BY v.CreatedAt DESC, v.BookingId DESC
+            OFFSET (@Page - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY
+            """, new { OwnerEmail = ownerEmail, Status = status, Page = page, PageSize = pageSize }, ct));
+        return (IReadOnlyList<BookingSummary>)rows.AsList();
+    }, ct);
+
+    public Task<int> UpdateDetailsAsync(long bookingId, string contactEmail, string? contactPhone, string? comment,
+        string updatedBy, CancellationToken ct = default) => ExecuteAsync(() => Connection.ExecuteAsync(Command("""
+            UPDATE dbo.Bookings SET UpdatedAt = SYSUTCDATETIME(), UpdatedBy = @UpdatedBy
+            WHERE Id = @BookingId AND IsDeleted = 0;
+            IF @@ROWCOUNT = 0 RETURN;
+            UPDATE dbo.BookingDetails SET ContactEmail = @ContactEmail, ContactPhone = @ContactPhone, Comment = @Comment
+            WHERE BookingId = @BookingId;
+            """, new { BookingId = bookingId, ContactEmail = contactEmail, ContactPhone = contactPhone, Comment = comment, UpdatedBy = updatedBy }, ct)), ct);
+
     public Task<IReadOnlyList<(int Row, int Seat)>> GetOccupiedSeatsAsync(long screeningId, CancellationToken ct = default) =>
         ExecuteAsync(async () =>
         {

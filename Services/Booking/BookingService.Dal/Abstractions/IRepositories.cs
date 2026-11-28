@@ -63,6 +63,13 @@ public interface IBookingRepository : IGenericRepository<Booking>
     Task<Booking?> GetWithTicketsAsync(long bookingId, CancellationToken ct = default);
     /// <summary>Пошук бронювань клієнта з пагінацією — dbo.usp_Bookings_GetByCustomer.</summary>
     Task<IReadOnlyList<BookingSummary>> GetPageByCustomerAsync(Guid customerId, string? status, int page, int pageSize, CancellationToken ct = default);
+    /// <summary>
+    /// Лаб. 09: усі бронювання (ownerEmail = null) або лише бронювання власника — за email клієнта чи контактним email
+    /// (звичайний користувач бачить лише власні замовлення). Фільтр за статусом, OFFSET/FETCH, TotalCount.
+    /// </summary>
+    Task<IReadOnlyList<BookingSummary>> GetPageAsync(string? ownerEmail, string? status, int page, int pageSize, CancellationToken ct = default);
+    /// <summary>Лаб. 09: оновити контактні дані бронювання (PUT /api/bookings/{id}). Повертає кількість змінених рядків.</summary>
+    Task<int> UpdateDetailsAsync(long bookingId, string contactEmail, string? contactPhone, string? comment, string updatedBy, CancellationToken ct = default);
     Task<IReadOnlyList<(int Row, int Seat)>> GetOccupiedSeatsAsync(long screeningId, CancellationToken ct = default);
     /// <summary>Лаб. 07: кількість активних бронювань у кожному статусі (для gauge-метрик). Один легкий GROUP BY.</summary>
     Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(CancellationToken ct = default);

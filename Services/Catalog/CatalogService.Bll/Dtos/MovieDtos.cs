@@ -35,6 +35,9 @@ public sealed record MovieListItemDto
     public string AgeRating { get; init; } = "";
     public decimal? AverageRating { get; init; }
     public int RatingsCount { get; init; }
+    /// <summary>Лаб. 09: опубліковано (products:publish).</summary>
+    public bool IsPublished { get; init; }
+    public DateTime? PublishedAt { get; init; }
     public string? PrimaryGenre { get; init; }
     public IReadOnlyList<string> Genres { get; init; } = [];
 }
@@ -78,6 +81,9 @@ public sealed record MovieDto
     public string AgeRating { get; init; } = "";
     public decimal? AverageRating { get; init; }
     public int RatingsCount { get; init; }
+    /// <summary>Лаб. 09: опубліковано (products:publish).</summary>
+    public bool IsPublished { get; init; }
+    public DateTime? PublishedAt { get; init; }
     public MovieDetailsDto? Details { get; init; }
     public IReadOnlyList<MovieGenreDto> Genres { get; init; } = [];
     public IReadOnlyList<ScreeningShortDto> UpcomingScreenings { get; init; } = [];

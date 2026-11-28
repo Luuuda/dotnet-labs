@@ -15,6 +15,9 @@ using Platform.ServiceDefaults.Grpc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
 using static Microsoft.Extensions.Hosting.Extensions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.Tokens;
+using Platform.ServiceDefaults.Security;
 
 Console.OutputEncoding = Encoding.UTF8;   // українські повідомлення в консолі без «кракозябр»
 
@@ -124,6 +127,69 @@ builder.Services.AddGrpc(options =>
     options.EnableDetailedErrors = builder.Environment.IsDevelopment(); // деталі винятків у відповіді — лише в Development
 });
 
+// --- Лаб. 09: автентифікація — три Identity Provider-и ----------------------------------------------------------------
+// Схема за замовчуванням «Platform» за полем iss вибирає, яка схема перевірить токен. Кожна перевіряє підпис, issuer,
+// audience і термін дії ЛОКАЛЬНО — без звернення до Identity Provider на кожен запит (ключі з discovery кешуються).
+var jwtSettings = builder.Configuration.GetSection("Jwt");
+var authServiceIssuer = jwtSettings["Issuer"] ?? PlatformAuth.DefaultAuthServiceIssuer;
+var jwtSecret = jwtSettings["SecretKey"] is { Length: >= 32 } jwtSecretValue ? jwtSecretValue
+    : builder.Environment.IsDevelopment() ? PlatformAuth.DevelopmentOnlySecret
+    : throw new InvalidOperationException("Jwt:SecretKey (≥ 32 символи) не задано");
+builder.Services.AddAuthentication(PlatformAuth.Scheme)
+    .AddPolicyScheme(PlatformAuth.Scheme, "Auth Service / IdentityServer / Keycloak",
+        o => o.ForwardDefaultSelector = context => PlatformAuth.SelectScheme(context, authServiceIssuer))
+    // Частина 1: Auth Service (ASP.NET Identity) — ті самі issuer, audience і secret, що в Auth Service
+    .AddJwtBearer(PlatformAuth.AuthServiceScheme, options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = authServiceIssuer,
+            ValidAudience = jwtSettings["Audience"] ?? PlatformAuth.DefaultAuthServiceAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "unique_name",
+            RoleClaimType = "role"
+        };
+        options.Events = PlatformClaims.Events(PlatformAuth.AuthServiceScheme);
+    })
+    // Частина 2: Duende IdentityServer — Authority = URL IdentityServer, Audience = ApiResource «orders_api»;
+    // ключі підпису — з /.well-known/openid-configuration
+    .AddJwtBearer(PlatformAuth.IdentityServerScheme, options =>
+    {
+        options.Authority = builder.Configuration["IdentityServer:Authority"] ?? "http://localhost:5010";
+        options.Audience = "orders_api";
+        options.RequireHttpsMetadata = false;               // IdentityServer у розробці — HTTP
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = "name";
+        options.TokenValidationParameters.RoleClaimType = "role";
+        options.Events = PlatformClaims.Events(PlatformAuth.IdentityServerScheme);
+    })
+    // Частина 3: Keycloak (Aspire.Keycloak.Authentication) — service discovery «keycloak», realm DevRealmDrivers,
+    // Audience = Resource Server «orders-api»
+    .AddKeycloakJwtBearer(serviceName: PlatformAuth.KeycloakServiceName, realm: PlatformAuth.KeycloakRealm,
+        authenticationScheme: PlatformAuth.KeycloakScheme, configureOptions: options =>
+    {
+        options.Audience = "orders-api";
+        if (builder.Environment.IsDevelopment())
+            options.RequireHttpsMetadata = false;           // Keycloak у розробці — HTTP
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.TokenValidationParameters.RoleClaimType = "role";
+        options.Events = PlatformClaims.Events(PlatformAuth.KeycloakScheme);
+    });
+
+// --- Лаб. 09: авторизація — політика на кожен permission (Частина 3) і на кожен OAuth-scope (Частина 2) -----------------
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var permission in Permissions.Orders.All)
+        options.AddPolicy(permission, p => p.Requirements.Add(new PermissionRequirement(permission)));
+    options.AddPolicy("orders.read", p => p.Requirements.Add(new ScopeRequirement("orders.read")));
+    options.AddPolicy("orders.write", p => p.Requirements.Add(new ScopeRequirement("orders.write")));
+});
+builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, ScopeAuthorizationHandler>();
+
 builder.Services.AddControllers();
 
 // --- Помилки: доменні винятки → HTTP-статуси, формат ProblemDetails (RFC 9457) ----------
@@ -139,6 +205,41 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    // Лаб. 09: кнопка Authorize — access token будь-якого з трьох Identity Provider-ів
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+        Description = "Access token: Auth Service (POST /auth/login), IdentityServer або Keycloak"
+    });
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        [new Microsoft.OpenApi.Models.OpenApiSecurityScheme { Reference = new Microsoft.OpenApi.Models.OpenApiReference
+            { Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme, Id = "Bearer" } }] = []
+    });
+    // Лаб. 09, Частина 2: вхід через IdentityServer прямо зі Swagger UI — Authorization Code + PKCE, public client «swagger»
+    var identityServerUrl = builder.Configuration["IdentityServer:Authority"] ?? "http://localhost:5010";
+    options.AddSecurityDefinition("oauth2", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.OAuth2,
+        Flows = new Microsoft.OpenApi.Models.OpenApiOAuthFlows
+        {
+            AuthorizationCode = new Microsoft.OpenApi.Models.OpenApiOAuthFlow
+            {
+                AuthorizationUrl = new Uri($"{identityServerUrl}/connect/authorize"),
+                TokenUrl = new Uri($"{identityServerUrl}/connect/token"),
+                Scopes = new Dictionary<string, string>
+                {
+                    ["openid"] = "OpenID Connect", ["profile"] = "Профіль",
+                    ["orders_api"] = "Бронювання (orders_api)"
+                }
+            }
+        }
+    });
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        [new Microsoft.OpenApi.Models.OpenApiSecurityScheme { Reference = new Microsoft.OpenApi.Models.OpenApiReference
+            { Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme, Id = "oauth2" } }] = ["openid", "profile", "orders_api"]
+    });
     options.SwaggerDoc("v1", new() { Title = "Cinema Booking API", Version = "v1",
         Description = "Мікросервіс бронювання квитків (Лаб. 02): DAL на ADO.NET + Dapper, BLL з Unit of Work, Web API." });
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
@@ -158,10 +259,18 @@ if (app.Configuration.GetValue("Database:ApplyScriptsOnStartup", false))
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(o => o.DocumentTitle = "Cinema Booking API");
+    app.UseSwaggerUI(o =>
+    {
+        o.DocumentTitle = "Cinema Booking API";
+        o.OAuthClientId("swagger");                  // Лаб. 09: public client IdentityServer (без secret)
+        o.OAuthUsePkce();                            // PKCE обов'язковий для public client
+        o.OAuthScopes("openid", "profile", "orders_api");
+    });
 }
 
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+app.UseAuthentication();                        // Лаб. 09: JWT (Auth Service / IdentityServer / Keycloak)
+app.UseAuthorization();                         // Лаб. 09: [Authorize], [RequirePermission], scope-політики
 app.MapGrpcService<BookingGrpcService>();      // Лаб. 06: gRPC-контракт booking.proto
 app.MapGrpcHealthChecksService();               // Лаб. 07: grpc.health.v1.Health на gRPC-порту
 app.MapDefaultEndpoints();                      // Лаб. 07: /health/live, /health/ready, /health/startup, /health (ServiceDefaults)

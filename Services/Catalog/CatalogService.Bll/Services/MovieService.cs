@@ -114,6 +114,20 @@ public sealed class MovieService(IUnitOfWork uow, IMapper mapper, TimeProvider c
         logger.LogInformation("Фільм {MovieId} видалено (soft delete)", id);
     }
 
+    public async Task<MovieDto> PublishAsync(int id, CancellationToken ct)
+    {
+        var movie = await uow.Movies.GetByIdAsync(id, ct) ?? throw EntityNotFoundException.For<Movie>(id);
+        var wasPublished = movie.IsPublished;
+        movie.Publish(clock.GetUtcNow().UtcDateTime);
+        if (!wasPublished)
+        {
+            await uow.SaveChangesAsync(ct);
+            await InvalidateMovieAsync(id, "MoviePublished", ct);
+            logger.LogInformation("Фільм {MovieId} опубліковано", id);
+        }
+        return await GetByIdAsync(id, ct);
+    }
+
     public async Task<MovieDto> AddGenreAsync(int id, AssignGenreDto input, CancellationToken ct)
     {
         var movie = await LoadAsync(id, ct);

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Platform.ServiceDefaults.Security;
 using Reviews.Application.Common.Models;
 using Reviews.Application.Reviews.Commands;
 using Reviews.Application.Reviews.Queries;
@@ -10,6 +12,7 @@ namespace Reviews.WebApi.Controllers;
 
 /// <summary>Відгуки глядачів (колекція reviews) з вкладеними коментарями.</summary>
 [Route("api/reviews")]
+[Authorize]   // Лаб. 09: запис — лише з валідним JWT (Auth Service / IdentityServer / Keycloak); читання — публічне
 // Лаб. 07: команди вимірюються ReviewsMetrics.MeasureAsync (і невдалі теж) і після успіху
 // збільшують лічильник (reviews.created з тегом review.rating, reviews.updated…).
 public sealed class ReviewsController(ReviewsMetrics metrics, ILogger<ReviewsController> logger) : ApiControllerBase
@@ -18,6 +21,7 @@ public sealed class ReviewsController(ReviewsMetrics metrics, ILogger<ReviewsCon
     /// Список відгуків: фільтри (фільм, автор, оцінка, перевірений глядач), повнотекстовий пошук search,
     /// сортування sortBy = newest | oldest | rating | rating_asc | comments, пагінація skip/limit.
     /// </summary>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<PagedResult<ReviewDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -29,6 +33,7 @@ public sealed class ReviewsController(ReviewsMetrics metrics, ILogger<ReviewsCon
     }
 
     /// <summary>Курсорна стрічка: наступна сторінка — after = nextCursor з попередньої відповіді (без skip).</summary>
+    [AllowAnonymous]
     [HttpGet("feed")]
     [ProducesResponseType<CursorPage<ReviewDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -36,6 +41,7 @@ public sealed class ReviewsController(ReviewsMetrics metrics, ILogger<ReviewsCon
         => Ok(await Sender.Send(query, ct));
 
     /// <summary>Відгук з коментарями. Версія документа — у заголовку ETag (для If-Match при оновленні).</summary>
+    [AllowAnonymous]
     [HttpGet("{id}")]
     [ProducesResponseType<ReviewDetailsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -54,6 +60,9 @@ public sealed class ReviewsController(ReviewsMetrics metrics, ILogger<ReviewsCon
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ReviewDetailsDto>> Create(CreateReviewCommand command, CancellationToken ct)
     {
+        // Лаб. 09: claims у бізнес-логіці — автор відгуку береться з токена (не можна написати від чужого імені)
+        if (!User.SeesAllData() && User.UserId() is { } userId)
+            command = command with { UserId = userId, DisplayName = User.UserName() ?? command.DisplayName };
         var review = await metrics.MeasureAsync("review_create", () => Sender.Send(command, ct));
         metrics.ReviewCreated(review.Rating);
         SetETag(review.Version);

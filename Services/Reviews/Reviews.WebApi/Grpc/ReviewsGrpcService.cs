@@ -14,6 +14,9 @@ namespace Reviews.WebApi.Grpc;
 /// увесь pipeline (Logging → Validation → Caching → …) і користується тим самим кешем L1/L2.
 /// Винятки Application/Domain → RpcException з відповідним StatusCode.
 /// </summary>
+// Лаб. 09, Ч. 2: gRPC викликає Aggregator з токеном Client Credentials (IdentityServer, client aggregator_service):
+// scope-based політика «reviews.read». gRPC Health (grpc.health.v1) лишається без автентифікації — для перевірок готовності.
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "reviews.read")]
 public sealed class ReviewsGrpcService(ISender sender, ILogger<ReviewsGrpcService> logger) : global::Reviews.Grpc.ReviewsGrpc.ReviewsGrpcBase
 {
     private const int MaxBatch = 50;

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Platform.ServiceDefaults.Security;
 using Reviews.Application.Common.Models;
 using Reviews.Application.Discussions.Commands;
 using Reviews.Application.Discussions.Queries;
@@ -9,9 +11,11 @@ namespace Reviews.WebApi.Controllers;
 
 /// <summary>Теми обговорень фільмів (колекція discussions).</summary>
 [Route("api/discussions")]
+[Authorize]   // Лаб. 09: запис — лише з валідним JWT (Auth Service / IdentityServer / Keycloak); читання — публічне
 public sealed class DiscussionsController(ReviewsMetrics metrics) : ApiControllerBase
 {
     /// <summary>Теми з фільтрами (фільм, статус open/closed, тег), найактивніші зверху.</summary>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<PagedResult<DiscussionDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -22,6 +26,7 @@ public sealed class DiscussionsController(ReviewsMetrics metrics) : ApiControlle
         return Ok(page);
     }
 
+    [AllowAnonymous]
     [HttpGet("{id}")]
     [ProducesResponseType<DiscussionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -38,6 +43,9 @@ public sealed class DiscussionsController(ReviewsMetrics metrics) : ApiControlle
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<DiscussionDto>> Create(CreateDiscussionCommand command, CancellationToken ct)
     {
+        // Лаб. 09: автор обговорення — з токена
+        if (!User.SeesAllData() && User.UserId() is { } userId)
+            command = command with { UserId = userId, DisplayName = User.UserName() ?? command.DisplayName };
         var discussion = await metrics.MeasureAsync("discussion_create", () => Sender.Send(command, ct));
         metrics.DiscussionCreated();
         SetETag(discussion.Version);

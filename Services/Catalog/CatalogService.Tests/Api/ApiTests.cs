@@ -17,6 +17,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Database__SeedOnStartup", "true");
         Environment.SetEnvironmentVariable("Cache__WarmUp", "false");   // Лаб. 06: тести самі керують станом кешу
     }
+
+    /// <summary>Лаб. 09: кожен клієнт тесту — з Bearer-токеном адміністратора (див. <see cref="TestJwt"/>).</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestJwt.Create());
+    }
 }
 
 /// <summary>Перевірки з розділу «Перед здачею перевірте себе» — через HTTP.</summary>

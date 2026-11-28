@@ -60,6 +60,32 @@ public sealed class BookingsService(
         };
     }
 
+    public async Task<PagedResult<BookingSummaryDto>> ListAsync(string? ownerEmail, string? status, int page, int pageSize, CancellationToken ct)
+    {
+        Guards.Paging(page, pageSize);
+        if (status is not null && !BookingStatus.All.Contains(status))
+            throw new ValidationException("status", $"Невідомий статус «{status}». Допустимі: {string.Join(", ", BookingStatus.All)}");
+        var rows = await uow.Bookings.GetPageAsync(ownerEmail, status, page, pageSize, ct);
+        return new PagedResult<BookingSummaryDto>
+        {
+            Items = mapper.Map<List<BookingSummaryDto>>(rows),
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = rows.Count > 0 ? rows[0].TotalCount : 0
+        };
+    }
+
+    public async Task<BookingDto> UpdateAsync(long id, UpdateBookingDto input, string updatedBy, CancellationToken ct)
+    {
+        var booking = await uow.Bookings.GetByIdAsync(id, ct) ?? throw new NotFoundException($"Бронювання {id} не знайдено");
+        if (booking.Status == BookingStatus.Cancelled)
+            throw new BusinessConflictException("Скасоване бронювання змінювати не можна");
+        await uow.Bookings.UpdateDetailsAsync(id, input.ContactEmail, input.ContactPhone, input.Comment, updatedBy, ct);
+        await cache.InvalidateAsync("BookingUpdated", ct, CacheKeys.Booking(id));
+        logger.LogInformation("Бронювання {BookingId}: контактні дані оновлено ({UpdatedBy})", id, updatedBy);
+        return await GetAsync(id, ct);
+    }
+
     public async Task<BookingDto> CreateAsync(CreateBookingDto input, CancellationToken ct)
     {
         using var activity = BookingTelemetry.Source.StartActivity("CreateBooking");
