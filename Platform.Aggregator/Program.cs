@@ -1,3 +1,6 @@
+using Platform.ServiceDefaults.Security;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics;
@@ -28,11 +31,78 @@ builder.AddServiceDefaults();          // логування, трасуванн
 //   3) для gRPC — ConfigureChannel(ServiceConfig з RetryPolicy): повтори за gRPC-статусами Unavailable /
 //      ResourceExhausted. HTTP-обробник їх не бачить (gRPC-статус приходить у трейлерах з HTTP 200), тому на
 //      HTTP-рівні gRPC-клієнт повторює лише таймаут спроби, а решту дають таймаути й circuit breaker.
+// --- Лаб. 09: автентифікація вхідних запитів (токен користувача, переданий Gateway) -------------------------------------
+var jwtSettings = builder.Configuration.GetSection("Jwt");
+var authServiceIssuer = jwtSettings["Issuer"] ?? PlatformAuth.DefaultAuthServiceIssuer;
+var jwtSecret = jwtSettings["SecretKey"] is { Length: >= 32 } jwtSecretValue ? jwtSecretValue
+    : builder.Environment.IsDevelopment() ? PlatformAuth.DevelopmentOnlySecret
+    : throw new InvalidOperationException("Jwt:SecretKey (≥ 32 символи) не задано");
+string[] identityServerAudiences = [Scopes.OrdersApi, Scopes.ProductsApi, Scopes.ReviewsApi, Scopes.PaymentsApi];
+string[] keycloakAudiences = [Permissions.Orders.ResourceServer, Permissions.Products.ResourceServer,
+    Permissions.Payments.ResourceServer, "reviews-api"];
+
+builder.Services.AddAuthentication(PlatformAuth.Scheme)
+    .AddPolicyScheme(PlatformAuth.Scheme, "Auth Service / IdentityServer / Keycloak",
+        o => o.ForwardDefaultSelector = context => PlatformAuth.SelectScheme(context, authServiceIssuer))
+    .AddJwtBearer(PlatformAuth.AuthServiceScheme, options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = authServiceIssuer,
+            ValidAudience = jwtSettings["Audience"] ?? PlatformAuth.DefaultAuthServiceAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "unique_name",
+            RoleClaimType = "role"
+        };
+        options.Events = PlatformClaims.Events(PlatformAuth.AuthServiceScheme);
+    })
+    .AddJwtBearer(PlatformAuth.IdentityServerScheme, options =>
+    {
+        options.Authority = builder.Configuration["IdentityServer:Authority"] ?? "http://localhost:5010";
+        options.RequireHttpsMetadata = false;
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.ValidAudiences = identityServerAudiences;
+        options.TokenValidationParameters.NameClaimType = "name";
+        options.TokenValidationParameters.RoleClaimType = "role";
+        options.Events = PlatformClaims.Events(PlatformAuth.IdentityServerScheme);
+    })
+    .AddKeycloakJwtBearer(serviceName: PlatformAuth.KeycloakServiceName, realm: PlatformAuth.KeycloakRealm,
+        authenticationScheme: PlatformAuth.KeycloakScheme, configureOptions: options =>
+    {
+        if (builder.Environment.IsDevelopment())
+            options.RequireHttpsMetadata = false;
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.ValidAudiences = keycloakAudiences;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.TokenValidationParameters.RoleClaimType = "role";
+        options.Events = PlatformClaims.Events(PlatformAuth.KeycloakScheme);
+    });
+builder.Services.AddAuthorization();               // [Authorize] на AggregatorController
+
+// --- Лаб. 09, Частина 2: Client Credentials Flow — Aggregator → IdentityServer → сервіси -------------------------------------
+// Aggregator сам отримує токен (POST /connect/token, grant_type=client_credentials, client aggregator_service) зі scopes
+// orders_api, products_api, reviews_api і додає його до кожного gRPC / HTTP-виклику сервісів. Токен кешується до
+// закінчення терміну дії (Duende.AccessTokenManagement). У ньому НЕМАЄ sub — лише ідентичність сервісу (client_id).
+const string ServiceTokenClient = "identityserver-aggregator";
+var identityServerAuthority = builder.Configuration["IdentityServer:Authority"] ?? "http://localhost:5010";
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddClientCredentialsTokenManagement()
+    .AddClient(ServiceTokenClient, client =>
+    {
+        client.TokenEndpoint = $"{identityServerAuthority}/connect/token";
+        client.ClientId = builder.Configuration["IdentityServer:ClientId"] ?? "aggregator_service";
+        client.ClientSecret = builder.Configuration["IdentityServer:ClientSecret"];
+        client.Scope = $"{Scopes.OrdersApi} {Scopes.ProductsApi} {Scopes.ReviewsApi}";
+    });
+
 builder.Services.AddSingleton<GrpcClientLoggingInterceptor>();
 
 builder.Services.AddGrpcClient<BookingService.Grpc.BookingGrpc.BookingGrpcClient>(o => o.Address = new("http://_grpc.booking-api"))
     .ConfigureChannel(channel => channel.ServiceConfig = ServicePolicy.Booking.GrpcServiceConfig())
     .AddInterceptor<GrpcClientLoggingInterceptor>()
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Booking, "grpc");
@@ -40,6 +110,7 @@ builder.Services.AddGrpcClient<BookingService.Grpc.BookingGrpc.BookingGrpcClient
 builder.Services.AddGrpcClient<CatalogService.Grpc.CatalogGrpc.CatalogGrpcClient>(o => o.Address = new("http://_grpc.catalog-api"))
     .ConfigureChannel(channel => channel.ServiceConfig = ServicePolicy.Catalog.GrpcServiceConfig())
     .AddInterceptor<GrpcClientLoggingInterceptor>()
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Catalog, "grpc");
@@ -47,6 +118,7 @@ builder.Services.AddGrpcClient<CatalogService.Grpc.CatalogGrpc.CatalogGrpcClient
 builder.Services.AddGrpcClient<Reviews.Grpc.ReviewsGrpc.ReviewsGrpcClient>(o => o.Address = new("http://_grpc.reviews-api"))
     .ConfigureChannel(channel => channel.ServiceConfig = ServicePolicy.Reviews.GrpcServiceConfig())
     .AddInterceptor<GrpcClientLoggingInterceptor>()
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Reviews, "grpc");
@@ -57,14 +129,17 @@ builder.Services.AddKeyedScoped<IReviewsSource, GrpcReviewsSource>(Transports.Gr
 
 // Typed HttpClients з Лаб. 05 (?transport=http) — ті самі політики; тут працюють і HTTP-повтори (лише GET).
 builder.Services.AddHttpClient<BookingClient>(c => c.BaseAddress = new("https+http://booking-api"))
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Booking, "http");
 builder.Services.AddHttpClient<CatalogClient>(c => c.BaseAddress = new("https+http://catalog-api"))
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Catalog, "http");
 builder.Services.AddHttpClient<ReviewsClient>(c => c.BaseAddress = new("https+http://reviews-api"))
+    .AddClientCredentialsTokenHandler(ServiceTokenClient)          // Лаб. 09: Bearer-токен Client Credentials
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler()
     .ApplyPolicy(ServicePolicy.Reviews, "http");
@@ -159,6 +234,8 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 app.UseSwagger();
 app.UseSwaggerUI(o => o.DocumentTitle = "Cinema Aggregator");
 
+app.UseAuthentication();                            // Лаб. 09
+app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 app.MapControllers();

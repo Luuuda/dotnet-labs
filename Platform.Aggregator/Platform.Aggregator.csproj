@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="8.1.*" />
+    <!-- Лаб. 09: токен Client Credentials від IdentityServer для викликів сервісів (кешування, оновлення) -->
+    <PackageReference Include="Duende.AccessTokenManagement" Version="3.3.0" />
     <!-- Лаб. 06: gRPC-клієнти з DI (Grpc.Net.ClientFactory), генерація коду з .proto, кеш агрегованих відповідей у Redis -->
     <PackageReference Include="Grpc.Net.ClientFactory" Version="2.71.0" />
     <PackageReference Include="Google.Protobuf" Version="3.31.1" />
