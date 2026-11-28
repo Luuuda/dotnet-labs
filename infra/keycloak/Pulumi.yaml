@@ -1,0 +1,16 @@
+name: cinema-keycloak
+runtime: dotnet
+description: >-
+  Лаб. 09, Частина 3 — Keycloak як код: realm DevRealmDrivers, Resource Servers (orders-api, products-api,
+  payments-api) зі scopes і Permission Policies, realm-ролі admin / manager / user / guest, clients
+  (Authorization Code, PKCE, Client Credentials) і тестові користувачі. Розгортання: pulumi up.
+config:
+  keycloakUrl:
+    type: string
+    default: http://localhost:8080
+  adminUser:
+    type: string
+    default: admin
+  temporaryPasswords:
+    type: boolean
+    default: true
