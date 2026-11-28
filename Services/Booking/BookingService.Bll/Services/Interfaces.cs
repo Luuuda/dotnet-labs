@@ -27,6 +27,10 @@ public interface IBookingService
 {
     Task<BookingDto> GetAsync(long id, CancellationToken ct);
     Task<PagedResult<BookingSummaryDto>> ListByCustomerAsync(Guid customerId, string? status, int page, int pageSize, CancellationToken ct);
+    /// <summary>Лаб. 09: список бронювань; ownerEmail ≠ null — лише власні бронювання користувача (claim email з JWT).</summary>
+    Task<PagedResult<BookingSummaryDto>> ListAsync(string? ownerEmail, string? status, int page, int pageSize, CancellationToken ct);
+    /// <summary>Лаб. 09: оновити контактні дані бронювання (PUT /api/bookings/{id}).</summary>
+    Task<BookingDto> UpdateAsync(long id, UpdateBookingDto input, string updatedBy, CancellationToken ct);
     /// <summary>Транзакція: Bookings + BookingDetails + Tickets (знімок ціни) + History.</summary>
     Task<BookingDto> CreateAsync(CreateBookingDto input, CancellationToken ct);
     /// <summary>Підтвердити місця: Submitted → AwaitingValidation → SeatsConfirmed в одній транзакції.</summary>

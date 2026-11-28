@@ -26,6 +26,13 @@ public sealed class Movie : AuditableEntity
     public int RatingsCount { get; private set; }
 
     public bool IsDeleted { get; private set; }
+
+    /// <summary>
+    /// Лаб. 09: фільм опубліковано (видно глядачам, permission products:publish). Новий фільм — чернетка;
+    /// фільми, що вже були в базі до міграції AddMoviePublishing, вважаються опублікованими.
+    /// </summary>
+    public bool IsPublished { get; private set; }
+    public DateTime? PublishedAt { get; private set; }
     /// <summary>rowversion — картку фільму редагують кілька контент-менеджерів (оптимістична конкурентність).</summary>
     public byte[] RowVersion { get; private set; } = [];
 
@@ -96,6 +103,15 @@ public sealed class Movie : AuditableEntity
         if (average is < 1 or > 5) throw new DomainException("Середня оцінка — від 1 до 5");
         AverageRating = count == 0 ? null : average;
         RatingsCount = count;
+    }
+
+    /// <summary>Опублікувати фільм (POST /api/movies/{id}/publish). Повторна публікація нічого не змінює.</summary>
+    public void Publish(DateTime at)
+    {
+        if (IsDeleted) throw new DomainException($"Видалений фільм «{Title}» опублікувати не можна");
+        if (IsPublished) return;
+        IsPublished = true;
+        PublishedAt = at;
     }
 
     public void Delete()

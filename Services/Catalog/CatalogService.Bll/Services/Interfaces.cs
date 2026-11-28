@@ -11,6 +11,8 @@ public interface IMovieService
     Task<MovieDto> CreateAsync(CreateMovieDto input, CancellationToken ct);
     Task<MovieDto> UpdateAsync(int id, UpdateMovieDto input, CancellationToken ct);
     Task DeleteAsync(int id, CancellationToken ct);
+    /// <summary>Лаб. 09: опублікувати фільм (permission products:publish).</summary>
+    Task<MovieDto> PublishAsync(int id, CancellationToken ct);
     Task<MovieDto> AddGenreAsync(int id, AssignGenreDto input, CancellationToken ct);
     Task RemoveGenreAsync(int id, int genreId, CancellationToken ct);
 }

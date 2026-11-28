@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Platform.ServiceDefaults.Security;
 using Reviews.Application.Common.Models;
 using Reviews.Application.Movies.Queries;
 using Reviews.Application.Reviews.Commands;
@@ -8,9 +10,11 @@ namespace Reviews.WebApi.Controllers;
 
 /// <summary>Дані про фільми, обчислені з відгуків.</summary>
 [Route("api/movies")]
+[Authorize]   // Лаб. 09: запис — лише з валідним JWT (Auth Service / IdentityServer / Keycloak); читання — публічне
 public sealed class MoviesController : ApiControllerBase
 {
     /// <summary>Рейтинг фільму: середня оцінка, кількість і розподіл (aggregation pipeline).</summary>
+    [AllowAnonymous]
     [HttpGet("{movieId:int}/rating")]
     [ProducesResponseType<MovieRatingDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

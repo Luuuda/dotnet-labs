@@ -85,6 +85,19 @@ public sealed record CreateBookingDto
 }
 
 /// <summary>Необов'язкове тіло для дій над статусом (confirm / issue / cancel).</summary>
+/// <summary>Лаб. 09: PUT /api/bookings/{id} — контактні дані бронювання (permission orders:update).</summary>
+public sealed record UpdateBookingDto
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string ContactEmail { get; init; } = "";
+
+    [RegularExpression(@"^\+[0-9]{7,15}$", ErrorMessage = "Телефон у форматі +380XXXXXXXXX")]
+    public string? ContactPhone { get; init; }
+
+    [StringLength(500)]
+    public string? Comment { get; init; }
+}
+
 public sealed record BookingActionDto
 {
     [StringLength(300)]

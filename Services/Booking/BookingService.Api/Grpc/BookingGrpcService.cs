@@ -10,6 +10,9 @@ namespace BookingService.Api.Grpc;
 /// gRPC-адаптер над BLL бронювання (Лаб. 06): ті самі IBookingService / IScreeningService (з кешем), що й у контролерах;
 /// DTO → повідомлення booking.proto, доменні винятки → RpcException з відповідним StatusCode.
 /// </summary>
+// Лаб. 09, Ч. 2: gRPC викликає Aggregator з токеном Client Credentials (IdentityServer, client aggregator_service):
+// scope-based політика «orders.read». gRPC Health (grpc.health.v1) лишається без автентифікації — для перевірок готовності.
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "orders.read")]
 public sealed class BookingGrpcService(IBookingService bookings, IScreeningService screenings, ILogger<BookingGrpcService> logger)
     : BookingService.Grpc.BookingGrpc.BookingGrpcBase
 {
