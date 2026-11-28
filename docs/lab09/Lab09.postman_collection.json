@@ -1,0 +1,3758 @@
+{
+  "info": {
+    "_postman_id": "43e2db78-f9f8-46dd-9f19-854f3609f9d0",
+    "name": "Cinema Platform — Лаб. 09 (Identity, IdentityServer, Keycloak)",
+    "description": "Частина 1 — Auth Service (ASP.NET Identity + JWT) через Gateway; Частина 2 — Duende IdentityServer (Authorization Code, PKCE, Client Credentials); Частина 3 — Keycloak (DevRealmDrivers з Pulumi): RPT і матриця доступу ролей. Секрети (паролі, client secrets) не зберігаються в колекції — задайте змінні перед запуском.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Частина 1 — Auth Service",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"{{userName}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"fullName\": \"Олена Тестова\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login до підтвердження email → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{userName}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dev: листи (mock email) — взяти токен підтвердження",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/auth/dev/emails?to={{email}}",
+            "description": "Лише Development: MockEmailSender зберігає останні листи в пам'яті.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const m = pm.response.json();",
+                  "const v = m.find(x => x.data.type === 'verify-email'); if (v) { pm.collectionVariables.set('verifyUserId', v.data.userId); pm.collectionVariables.set('verifyToken', v.data.token); }",
+                  "const r = m.find(x => x.data.type === 'reset-password'); if (r) pm.collectionVariables.set('resetToken', r.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resend verification",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/resend-verification",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify email",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/verify-email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{verifyUserId}}\",\n  \"token\": \"{{verifyToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "description": "Access token (15 хв) — у тілі; refresh token (7 днів) — у HttpOnly cookie refresh_token (Postman зберігає cookie автоматично).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{userName}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.accessToken) pm.collectionVariables.set('authAccessToken', j.accessToken);",
+                  "if (j.user) pm.collectionVariables.set('userId', j.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token (rotation)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/refresh-token",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.accessToken) pm.collectionVariables.set('authAccessToken', j.accessToken);",
+                  "if (j.user) pm.collectionVariables.set('userId', j.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Мій профіль",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Список користувачів роллю User → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Без токена → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Мої refresh tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/refresh-tokens",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/bookings (власні замовлення)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/bookings?page=1&pageSize=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/bookings/1 роллю User → 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/api/bookings/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forgot password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/forgot-password",
+            "description": "Після цього запиту виконайте «Dev: листи», щоб отримати resetToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset password (одноразовий токен; відкликає всі refresh tokens)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login після reset",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.accessToken) pm.collectionVariables.set('authAccessToken', j.accessToken);",
+                  "if (j.user) pm.collectionVariables.set('userId', j.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/revoke-token",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login ще раз",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "if (j.accessToken) pm.collectionVariables.set('authAccessToken', j.accessToken);",
+                  "if (j.user) pm.collectionVariables.set('userId', j.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/auth/login",
+            "description": "Пароль — user secret AppHost Parameters:auth-admin-password.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin\",\n  \"password\": \"{{authAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('authAdminToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: список користувачів",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/users?page=1&pageSize=20",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: призначити роль Admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: зняти роль Admin",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/users/{{userId}}/roles/Admin",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Частина 2 — IdentityServer",
+      "item": [
+        {
+          "name": "Discovery",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityServer}}/.well-known/openid-configuration",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Client Credentials (aggregator_service)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityServer}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "aggregator_service",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{aggregatorClientSecret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "orders_api products_api reviews_api",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('ccToken', pm.response.json().access_token);",
+                  "const p = JSON.parse(atob(pm.response.json().access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));",
+                  "pm.test('немає sub', () => pm.expect(p.sub).to.be.undefined);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CC: GET /api/bookings (orders.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{booking}}/api/bookings?page=1&pageSize=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CC: POST /api/bookings (немає orders.write) → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{booking}}/api/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CC: payments-api (не та audience) → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{payments}}/api/payments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authorization Code (postman): GET /api/bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{booking}}/api/bookings?page=1&pageSize=5",
+            "description": "Auth → OAuth 2.0 → Get New Access Token: відкриється UI IdentityServer, вхід alice / Pass123$ (admin) або bob / Pass123$ (user).",
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code",
+                  "type": "string"
+                },
+                {
+                  "key": "authUrl",
+                  "value": "{{identityServer}}/connect/authorize",
+                  "type": "string"
+                },
+                {
+                  "key": "accessTokenUrl",
+                  "value": "{{identityServer}}/connect/token",
+                  "type": "string"
+                },
+                {
+                  "key": "clientId",
+                  "value": "postman",
+                  "type": "string"
+                },
+                {
+                  "key": "clientSecret",
+                  "value": "{{postmanClientSecret}}",
+                  "type": "string"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid profile email roles orders.read orders.write products.read offline_access",
+                  "type": "string"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https://oauth.pstmn.io/v1/callback",
+                  "type": "string"
+                },
+                {
+                  "key": "useBrowser",
+                  "value": false,
+                  "type": "boolean"
+                },
+                {
+                  "key": "addTokenTo",
+                  "value": "header",
+                  "type": "string"
+                },
+                {
+                  "key": "tokenName",
+                  "value": "postman",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authorization Code + PKCE (swagger, public client): GET /api/bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{booking}}/api/bookings?page=1&pageSize=5",
+            "description": "Public client без secret; IdentityServer відхиляє запит без code_challenge (RequirePkce).",
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code_with_pkce",
+                  "type": "string"
+                },
+                {
+                  "key": "authUrl",
+                  "value": "{{identityServer}}/connect/authorize",
+                  "type": "string"
+                },
+                {
+                  "key": "accessTokenUrl",
+                  "value": "{{identityServer}}/connect/token",
+                  "type": "string"
+                },
+                {
+                  "key": "clientId",
+                  "value": "swagger",
+                  "type": "string"
+                },
+                {
+                  "key": "clientSecret",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid profile orders_api",
+                  "type": "string"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https://oauth.pstmn.io/v1/callback",
+                  "type": "string"
+                },
+                {
+                  "key": "useBrowser",
+                  "value": false,
+                  "type": "boolean"
+                },
+                {
+                  "key": "addTokenTo",
+                  "value": "header",
+                  "type": "string"
+                },
+                {
+                  "key": "tokenName",
+                  "value": "swagger",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gateway → Aggregator (Aggregator сам отримує CC-токен)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/aggregator/movies/1/full",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ccToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Частина 3 — Keycloak (матриця)",
+      "item": [
+        {
+          "name": "1. Токени (password grant + RPT на кожен Resource Server)",
+          "item": [
+            {
+              "name": "Login alice",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "orders.postman",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{kcPostmanSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "alice",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{kcUserPassword}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "openid",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('kc_admin', pm.response.json().access_token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT alice → orders-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "orders-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_admin}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_admin_orders', pm.response.json().access_token); else pm.collectionVariables.set('rpt_admin_orders', pm.collectionVariables.get('kc_admin'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT alice → products-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "products-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_admin}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_admin_products', pm.response.json().access_token); else pm.collectionVariables.set('rpt_admin_products', pm.collectionVariables.get('kc_admin'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT alice → payments-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "payments-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_admin}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_admin_payments', pm.response.json().access_token); else pm.collectionVariables.set('rpt_admin_payments', pm.collectionVariables.get('kc_admin'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login bob",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "orders.postman",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{kcPostmanSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "bob",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{kcUserPassword}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "openid",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('kc_manager', pm.response.json().access_token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT bob → orders-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "orders-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_manager}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_manager_orders', pm.response.json().access_token); else pm.collectionVariables.set('rpt_manager_orders', pm.collectionVariables.get('kc_manager'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT bob → products-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "products-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_manager}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_manager_products', pm.response.json().access_token); else pm.collectionVariables.set('rpt_manager_products', pm.collectionVariables.get('kc_manager'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT bob → payments-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "payments-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_manager}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_manager_payments', pm.response.json().access_token); else pm.collectionVariables.set('rpt_manager_payments', pm.collectionVariables.get('kc_manager'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login carol",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "orders.postman",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{kcPostmanSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "carol",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{kcUserPassword}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "openid",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('kc_user', pm.response.json().access_token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT carol → orders-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "orders-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_user}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_user_orders', pm.response.json().access_token); else pm.collectionVariables.set('rpt_user_orders', pm.collectionVariables.get('kc_user'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT carol → products-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "products-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_user}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_user_products', pm.response.json().access_token); else pm.collectionVariables.set('rpt_user_products', pm.collectionVariables.get('kc_user'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT carol → payments-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "payments-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_user}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_user_payments', pm.response.json().access_token); else pm.collectionVariables.set('rpt_user_payments', pm.collectionVariables.get('kc_user'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login dave",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "orders.postman",
+                      "type": "text"
+                    },
+                    {
+                      "key": "client_secret",
+                      "value": "{{kcPostmanSecret}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "dave",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{kcUserPassword}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "scope",
+                      "value": "openid",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('kc_guest', pm.response.json().access_token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT dave → orders-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "orders-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_guest}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_guest_orders', pm.response.json().access_token); else pm.collectionVariables.set('rpt_guest_orders', pm.collectionVariables.get('kc_guest'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT dave → products-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "products-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_guest}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_guest_products', pm.response.json().access_token); else pm.collectionVariables.set('rpt_guest_products', pm.collectionVariables.get('kc_guest'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "RPT dave → payments-api",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{keycloak}}/realms/DevRealmDrivers/protocol/openid-connect/token",
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "urn:ietf:params:oauth:grant-type:uma-ticket",
+                      "type": "text"
+                    },
+                    {
+                      "key": "audience",
+                      "value": "payments-api",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{kc_guest}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('rpt_guest_payments', pm.response.json().access_token); else pm.collectionVariables.set('rpt_guest_payments', pm.collectionVariables.get('kc_guest'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Роль admin (alice)",
+          "item": [
+            {
+              "name": "GET /api/bookings → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/bookings?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings → 201",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"screeningId\": \"{{screeningId}}\",\n  \"seats\": [\n    {\n      \"row\": \"{{seatRow}}\",\n      \"seat\": \"{{seatNumber}}\"\n    }\n  ],\n  \"channel\": \"Web\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/bookings/{{bookingId}} → 200",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactEmail\": \"matrix@cinema.local\",\n  \"comment\": \"updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings/{{bookingId}}/approve → 204",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}/approve",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/bookings/{{cancelledBookingId}} → 204",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{cancelledBookingId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/movies → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/movies?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies → 201",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 95,\n  \"ageRating\": \"12+\",\n  \"genres\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('movieId', pm.response.json().id); pm.collectionVariables.set('movieRowVersion', pm.response.json().rowVersion);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/movies/{{movieId}} → 200",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie (upd)\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 96,\n  \"ageRating\": \"12+\",\n  \"genres\": [],\n  \"rowVersion\": \"{{movieRowVersion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies/{{movieId}}/publish → 200",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/movies/{{movieId}} → 204",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/payments → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/payments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/process → 201",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/process",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookingId\": 1,\n  \"amount\": 150,\n  \"currency\": \"UAH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('paymentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/refund → 200",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/refund",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"reason\": \"postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_admin_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Роль manager (bob)",
+          "item": [
+            {
+              "name": "GET /api/bookings → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/bookings?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"screeningId\": \"{{screeningId}}\",\n  \"seats\": [\n    {\n      \"row\": \"{{seatRow}}\",\n      \"seat\": \"{{seatNumber}}\"\n    }\n  ],\n  \"channel\": \"Web\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/bookings/{{bookingId}} → 200",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactEmail\": \"matrix@cinema.local\",\n  \"comment\": \"updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings/{{bookingId}}/approve → 204",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}/approve",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/bookings/{{cancelledBookingId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{cancelledBookingId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/movies → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/movies?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 95,\n  \"ageRating\": \"12+\",\n  \"genres\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/movies/{{movieId}} → 200",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie (upd)\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 96,\n  \"ageRating\": \"12+\",\n  \"genres\": [],\n  \"rowVersion\": \"{{movieRowVersion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies/{{movieId}}/publish → 200",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/movies/{{movieId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/payments → 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/payments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/process → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/process",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookingId\": 1,\n  \"amount\": 150,\n  \"currency\": \"UAH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/refund → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/refund",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"reason\": \"postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_manager_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Роль user (carol)",
+          "item": [
+            {
+              "name": "GET /api/bookings → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/bookings?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings → 201",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"screeningId\": \"{{screeningId}}\",\n  \"seats\": [\n    {\n      \"row\": \"{{seatRow}}\",\n      \"seat\": \"{{seatNumber}}\"\n    }\n  ],\n  \"channel\": \"Web\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/bookings/{{bookingId}} → 403",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactEmail\": \"matrix@cinema.local\",\n  \"comment\": \"updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings/{{bookingId}}/approve → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}/approve",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/bookings/{{cancelledBookingId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{cancelledBookingId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/movies → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/movies?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 95,\n  \"ageRating\": \"12+\",\n  \"genres\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/movies/{{movieId}} → 403",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie (upd)\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 96,\n  \"ageRating\": \"12+\",\n  \"genres\": [],\n  \"rowVersion\": \"{{movieRowVersion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies/{{movieId}}/publish → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/movies/{{movieId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/payments → 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/payments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/process → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/process",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookingId\": 1,\n  \"amount\": 150,\n  \"currency\": \"UAH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/refund → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/refund",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"reason\": \"postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_user_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Роль guest (dave)",
+          "item": [
+            {
+              "name": "GET /api/bookings → 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/bookings?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"screeningId\": \"{{screeningId}}\",\n  \"seats\": [\n    {\n      \"row\": \"{{seatRow}}\",\n      \"seat\": \"{{seatNumber}}\"\n    }\n  ],\n  \"channel\": \"Web\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/bookings/{{bookingId}} → 403",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactEmail\": \"matrix@cinema.local\",\n  \"comment\": \"updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/bookings/{{bookingId}}/approve → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{bookingId}}/approve",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/bookings/{{cancelledBookingId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/bookings/{{cancelledBookingId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_orders}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/movies → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/movies?page=1&pageSize=5",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 95,\n  \"ageRating\": \"12+\",\n  \"genres\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PUT /api/movies/{{movieId}} → 403",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Postman movie (upd)\",\n  \"releaseYear\": 2026,\n  \"durationMinutes\": 96,\n  \"ageRating\": \"12+\",\n  \"genres\": [],\n  \"rowVersion\": \"{{movieRowVersion}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/movies/{{movieId}}/publish → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE /api/movies/{{movieId}} → 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{gateway}}/api/movies/{{movieId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_products}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/payments → 403",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/payments",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/process → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/process",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookingId\": 1,\n  \"amount\": 150,\n  \"currency\": \"UAH\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST /api/payments/refund → 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{gateway}}/api/payments/refund",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"reason\": \"postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{rpt_guest_payments}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Без токена → 401",
+          "item": [
+            {
+              "name": "GET /api/bookings",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/bookings",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET /api/payments",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gateway}}/api/payments",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "identityServer",
+      "value": "http://localhost:5010"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "booking",
+      "value": "http://localhost:5180"
+    },
+    {
+      "key": "payments",
+      "value": "http://localhost:5480"
+    },
+    {
+      "key": "userName",
+      "value": "olena01"
+    },
+    {
+      "key": "email",
+      "value": "olena01@cinema.local"
+    },
+    {
+      "key": "password",
+      "value": "Passw0rd!"
+    },
+    {
+      "key": "newPassword",
+      "value": "Changed1!pass"
+    },
+    {
+      "key": "authAdminPassword",
+      "value": ""
+    },
+    {
+      "key": "postmanClientSecret",
+      "value": "secret"
+    },
+    {
+      "key": "aggregatorClientSecret",
+      "value": ""
+    },
+    {
+      "key": "kcPostmanSecret",
+      "value": ""
+    },
+    {
+      "key": "kcUserPassword",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "screeningId",
+      "value": ""
+    },
+    {
+      "key": "seatRow",
+      "value": "1"
+    },
+    {
+      "key": "seatNumber",
+      "value": "1"
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "cancelledBookingId",
+      "value": ""
+    },
+    {
+      "key": "movieId",
+      "value": ""
+    },
+    {
+      "key": "movieRowVersion",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "_опис": "IdentityServer, Authorization Code (postman, bob): role, scope",
+  "payload": {
+    "iss": "http://localhost:5010",
+    "nbf": 1795909029,
+    "iat": 1795909029,
+    "exp": 1795909929,
+    "aud": [
+      "orders_api",
+      "products_api"
+    ],
+    "scope": [
+      "openid",
+      "profile",
+      "email",
+      "roles",
+      "orders.read",
+      "orders.write",
+      "products.read",
+      "offline_access"
+    ],
+    "amr": [
+      "pwd"
+    ],
+    "client_id": "postman",
+    "sub": "a4e60851-5705-4e0f-a247-aec95c8b866e",
+    "auth_time": 1795909029,
+    "idp": "local",
+    "email": "bob@cinema.local",
+    "name": "Bob Smith",
+    "role": "user",
+    "sid": "5BB352735EBE8539258814FD30BEE07E",
+    "jti": "9B2A199E43404B97B69DEC06DC6D14AA"
+  }
+}

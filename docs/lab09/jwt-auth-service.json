@@ -1,0 +1,18 @@
+{
+  "_опис": "Auth Service (ASP.NET Identity): claims sub (userId), unique_name (username), role; exp - nbf = 15 хв",
+  "header": {
+    "alg": "HS256",
+    "typ": "JWT"
+  },
+  "payload": {
+    "sub": "4d9b6445-0dfd-43ed-af33-512c4ffbfb75",
+    "unique_name": "olena025117",
+    "email": "olena025117@cinema.local",
+    "jti": "c41acffc230e4692b8de553f1ce16aff",
+    "role": "User",
+    "nbf": 1795909025,
+    "exp": 1795909925,
+    "iss": "cinema-auth-service",
+    "aud": "cinema-platform"
+  }
+}

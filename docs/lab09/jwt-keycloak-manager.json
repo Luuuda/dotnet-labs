@@ -1,0 +1,50 @@
+{
+  "_опис": "Keycloak RPT (bob, роль manager) для orders-api: authorization.permissions",
+  "exp": 1795909988,
+  "iat": 1795909088,
+  "jti": "ntrtna:d7be6ef5-68d1-2d6c-6ea2-73c64dcc0cff",
+  "iss": "http://localhost:8080/realms/DevRealmDrivers",
+  "aud": "orders-api",
+  "sub": "95c572f9-592d-4314-a16a-872364d14311",
+  "typ": "Bearer",
+  "azp": "orders.postman",
+  "sid": "Vm8uICVspey8_VaI2wT1KFBQ",
+  "acr": "1",
+  "realm_access": {
+    "roles": [
+      "manager",
+      "offline_access",
+      "default-roles-devrealmdrivers",
+      "uma_authorization"
+    ]
+  },
+  "resource_access": {
+    "account": {
+      "roles": [
+        "manage-account",
+        "manage-account-links",
+        "view-profile"
+      ]
+    }
+  },
+  "authorization": {
+    "permissions": [
+      {
+        "scopes": [
+          "orders:read",
+          "orders:approve",
+          "orders:update"
+        ],
+        "rsid": "f8f99a0b-3b24-4700-a604-6b98cf115584",
+        "rsname": "orders-api"
+      }
+    ]
+  },
+  "scope": "profile email",
+  "email_verified": true,
+  "name": "Bob Manager",
+  "preferred_username": "bob",
+  "given_name": "Bob",
+  "family_name": "Manager",
+  "email": "bob@cinema.local"
+}
