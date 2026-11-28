@@ -1,0 +1,8 @@
+$ pulumi stack output
+Current stack outputs (5):
+    OUTPUT           VALUE
+    AdminConsoleUrl  http://localhost:8080/admin/master/console/#/DevRealmDrivers
+    ClientIds        {"aggregator":"aggregator","orders-api":"orders-api","orders.bff":"orders.bff","orders.postman":"orders.postman","orders.swagger":"orders.swagger","payments-api":"payments-api","products-api":"products-api"}
+    ClientSecrets    [secret]
+    RealmUrl         http://localhost:8080/realms/DevRealmDrivers
+    Users            ["alice (admin)","bob (manager)","john.manager (manager)","carol (user)","dave (guest)"]
