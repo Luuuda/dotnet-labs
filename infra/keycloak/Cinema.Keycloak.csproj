@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Лаб. 09, Частина 3: Pulumi-проєкт (pulumi new csharp) — provisioning Keycloak через Pulumi.Keycloak. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Cinema.Keycloak</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Pulumi" Version="3.*" />
+    <PackageReference Include="Pulumi.Keycloak" Version="6.15.0" />
+  </ItemGroup>
+</Project>

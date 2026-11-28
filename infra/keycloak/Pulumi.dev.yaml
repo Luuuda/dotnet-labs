@@ -1,0 +1,8 @@
+# Стек dev — Keycloak, запущений AppHost (Aspire) на http://localhost:8080.
+# Секрети стеку (у репозиторій потрапляють лише зашифрованими):
+#   pulumi config set --secret adminPassword <Parameters:keycloak-password з user secrets AppHost>
+#   pulumi config set --secret userPassword  <початковий пароль тестових користувачів>
+config:
+  cinema-keycloak:keycloakUrl: http://localhost:8080
+  cinema-keycloak:adminUser: admin
+  cinema-keycloak:temporaryPasswords: "true"
