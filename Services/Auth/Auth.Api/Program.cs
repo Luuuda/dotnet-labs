@@ -112,7 +112,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 // Міграції IdentityDb, ролі User / Admin, адміністратор (Identity:AdminPassword)
-await IdentitySeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
+await app.RunWithRetryAsync("Міграції й сідінг Identity", () => IdentitySeeder.SeedAsync(app.Services, app.Configuration, app.Logger));   // Лаб. 10
 
 if (app.Environment.IsDevelopment())
 {

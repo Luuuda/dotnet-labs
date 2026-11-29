@@ -11,7 +11,7 @@ var app = builder
     .ConfigurePipeline();
 
 // Міграції трьох контекстів, clients / resources / scopes з Config.cs, тестові користувачі alice і bob
-await SeedData.EnsureSeedDataAsync(app);
+await app.RunWithRetryAsync("Міграції й сідінг IdentityServer", () => SeedData.EnsureSeedDataAsync(app));   // Лаб. 10
 
 app.Run();
 

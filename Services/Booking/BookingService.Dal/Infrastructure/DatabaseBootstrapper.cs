@@ -16,6 +16,7 @@ public sealed partial class DatabaseBootstrapper(string connectionString, ILogge
 
     public async Task EnsureSchemaAsync(CancellationToken ct = default)
     {
+        await EnsureDatabaseExistsAsync(ct);
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
 
@@ -57,6 +58,26 @@ public sealed partial class DatabaseBootstrapper(string connectionString, ILogge
             await command.ExecuteNonQueryAsync(ct);
         }
         logger.LogInformation("Оновлення схеми Лаб. 08 застосовано: dbo.ProcessedEvents, Screenings.PriceSyncedAt / TitleSyncedAt");
+    }
+
+    /// <summary>
+    /// Лаб. 10: локально базу створює Aspire (sql.AddDatabase), а в Kubernetes (aspirate) SQL Server стартує без неї.
+    /// Тому, якщо бази з рядка підключення ще немає, вона створюється через master.
+    /// </summary>
+    private async Task EnsureDatabaseExistsAsync(CancellationToken ct)
+    {
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        var database = builder.InitialCatalog;
+        if (string.IsNullOrEmpty(database)) return;
+        builder.InitialCatalog = "master";
+        await using var master = new SqlConnection(builder.ConnectionString);
+        await master.OpenAsync(ct);
+        await using var command = new SqlCommand(
+            "IF DB_ID(@name) IS NULL BEGIN DECLARE @sql nvarchar(400) = N'CREATE DATABASE ' + QUOTENAME(@name); EXEC (@sql); SELECT 1; END ELSE SELECT 0;",
+            master);
+        command.Parameters.AddWithValue("@name", database);
+        if (await command.ExecuteScalarAsync(ct) is 1)
+            logger.LogWarning("Бази {Database} не було — створено", database);
     }
 
     private const string UpgradeMarker = "Лаб. 08 (оновлення схеми)";

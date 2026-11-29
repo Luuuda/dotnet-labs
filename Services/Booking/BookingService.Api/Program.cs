@@ -254,7 +254,7 @@ app.UseStatusCodePages();                       // порожні 4xx/5xx теж
 
 // Порожня база (контейнер Aspire) → застосувати скрипти Лаб. 01. Для наявної бази вимкнено.
 if (app.Configuration.GetValue("Database:ApplyScriptsOnStartup", false))
-    await app.Services.InitializeDatabaseAsync();
+    await app.RunWithRetryAsync("Ініціалізація бази бронювань", () => app.Services.InitializeDatabaseAsync());   // Лаб. 10: повтор, поки SQL Server не готовий
 
 if (app.Environment.IsDevelopment())
 {

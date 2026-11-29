@@ -226,8 +226,8 @@ app.UseStatusCodePages();
 
 // Міграції + програмний сідінг на старті. Сідінг вимикається в Production (Database:SeedOnStartup).
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
-    await app.Services.InitializeDatabaseAsync(
-        seed: app.Configuration.GetValue("Database:SeedOnStartup", false) && !app.Environment.IsProduction());
+    await app.RunWithRetryAsync("Міграції каталогу", () => app.Services.InitializeDatabaseAsync(   // Лаб. 10: повтор, поки SQL Server не готовий
+        seed: app.Configuration.GetValue("Database:SeedOnStartup", false) && !app.Environment.IsProduction()));
 
 if (app.Environment.IsDevelopment())
 {

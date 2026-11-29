@@ -1,5 +1,8 @@
 // Оркестрація платформи «Кінотеатр» (.NET Aspire). Тут лише опис ресурсів і зв'язків між ними — без бізнес-логіки.
 // Порядок запуску задається WaitFor: бази й брокер → мікросервіси → Aggregator → Gateway.
+// Лаб. 10: ця ж модель публікується в Kubernetes: cd Platform.AppHost && aspirate generate && aspirate apply
+// (маніфести — у aspirate-output). ForKubernetes / WithDevModeInKubernetes (KubernetesPublishExtensions.cs) діють лише
+// в режимі публікації.
 // Лаб. 07: кожен сервіс має WithHttpHealthCheck("/health") — Dashboard показує його стан (Healthy / Degraded /
 // Unhealthy), а WaitFor чекає, поки залежність стане ЗДОРОВОЮ (усі її перевірки пройшли), а не лише запуститься.
 
@@ -60,19 +63,22 @@ var identityServer = builder.AddProject<Projects.Platform_IdentityServer>("ident
     .WithReference(identityServerDb).WaitFor(identityServerDb)
     .WithEnvironment("IdentityServer__IssuerUri", IdentityServerUrl)
     .WithEnvironment("IdentityServer__AggregatorClientSecret", aggregatorClientSecret)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 // Частина 3 (траєкторія Б): Keycloak через Aspire; том зберігає realm і користувачів між перезапусками.
 // Realm DevRealmDrivers, Resource Servers, ролі, clients і користувачів створює Pulumi (infra/keycloak: pulumi up).
 var keycloak = builder.AddKeycloak("keycloak", 8080)
     .WithDataVolume("cinema-platform-keycloak-data")
-    .WithLifetime(ContainerLifetime.Persistent);
+    .WithLifetime(ContainerLifetime.Persistent)
+    .WithDevModeInKubernetes();                                       // Лаб. 10: start-dev і в кластері
 
 var authApi = builder.AddProject<Projects.Auth_Api>("auth-api")
     .WithEndpoint("http", e => e.IsProxied = false)                   // http://localhost:5580
     .WithReference(identityDb).WaitFor(identityDb)
     .WithEnvironment("Jwt__SecretKey", jwtSecret)
     .WithEnvironment("Identity__AdminPassword", authAdminPassword)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 // ---------- Мікросервіси (логічні імена = адреси для service discovery) ----------
 // Лаб. 06: кожен сервіс слухає два порти Kestrel (appsettings.json сервісу): REST (HTTP/1.1) для Gateway
@@ -84,11 +90,13 @@ var booking = builder.AddProject<Projects.BookingService_Api>("booking-api")
     .WithReference(bookingDb).WaitFor(bookingDb)
     .WithReference(redis).WaitFor(redis)
     .WithReference(messaging).WaitFor(messaging)                      // Лаб. 08: споживач подій Каталогу (booking.catalog-sync)
+    .WithRabbitMqConnectionForKubernetes(messaging)                   // Лаб. 10: рядок підключення без annotated.string для aspirate
     .WithEnvironment("Database__ApplyScriptsOnStartup", "true")       // порожня база → скрипти db/p1
     .WithEnvironment("Jwt__SecretKey", jwtSecret)                     // Лаб. 09, Ч. 1: перевірка JWT Auth Service
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
     .WithReference(keycloak).WaitFor(keycloak)                        // Лаб. 09, Ч. 3: AddKeycloakJwtBearer (realm DevRealmDrivers)
-    .WithHttpHealthCheck("/health");                                  // Лаб. 07: SQL Server, схема, Redis (Degraded)
+    .WithHttpHealthCheck("/health")                                  // Лаб. 07: SQL Server, схема, Redis (Degraded)
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 var catalog = builder.AddProject<Projects.CatalogService_Api>("catalog-api")
     .WithEndpoint("http", e => e.IsProxied = false)
@@ -96,11 +104,13 @@ var catalog = builder.AddProject<Projects.CatalogService_Api>("catalog-api")
     .WithReference(catalogDb).WaitFor(catalogDb)
     .WithReference(redis).WaitFor(redis)                              // дворівневий кеш каталогу (L2)
     .WithReference(messaging).WaitFor(messaging)                      // Лаб. 08: публікує події в catalog-events
+    .WithRabbitMqConnectionForKubernetes(messaging)                   // Лаб. 10: рядок підключення без annotated.string для aspirate
     .WithEnvironment("Database__SeedOnStartup", "true")               // міграції EF Core і сідінг на старті
     .WithEnvironment("Jwt__SecretKey", jwtSecret)                     // Лаб. 09, Ч. 1: перевірка JWT Auth Service
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
     .WithReference(keycloak).WaitFor(keycloak)                        // Лаб. 09, Ч. 3: AddKeycloakJwtBearer (realm DevRealmDrivers)
-    .WithHttpHealthCheck("/health");                                  // Лаб. 07: SQL Server, міграції, Redis (Degraded)
+    .WithHttpHealthCheck("/health")                                  // Лаб. 07: SQL Server, міграції, Redis (Degraded)
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 var reviews = builder.AddProject<Projects.Reviews_WebApi>("reviews-api")
     .WithEndpoint("http", e => e.IsProxied = false)
@@ -108,30 +118,35 @@ var reviews = builder.AddProject<Projects.Reviews_WebApi>("reviews-api")
     .WithReference(reviewsDb).WaitFor(reviewsDb)
     .WithReference(redis).WaitFor(redis)                              // індекси й сідінг на старті
     .WithReference(messaging).WaitFor(messaging)                      // Лаб. 08: споживач подій Каталогу (reviews.catalog-sync)
+    .WithRabbitMqConnectionForKubernetes(messaging)                   // Лаб. 10: рядки підключення без annotated.string для aspirate
+    .WithMongoConnectionForKubernetes(mongo, "ReviewsDb")
     .WithEnvironment("Jwt__SecretKey", jwtSecret)                     // Лаб. 09, Ч. 1: перевірка JWT Auth Service
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)  // Лаб. 09, Ч. 2: Authority IdentityServer
     .WithReference(keycloak).WaitFor(keycloak)                        // Лаб. 09, Ч. 3: AddKeycloakJwtBearer (realm DevRealmDrivers)
-    .WithHttpHealthCheck("/health");                                  // Лаб. 07: MongoDB, індекси, Redis (Degraded)
+    .WithHttpHealthCheck("/health")                                  // Лаб. 07: MongoDB, індекси, Redis (Degraded)
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 // ---------- Aggregator: паралельно опитує три сервіси ----------
 // Лаб. 09, Ч. 3: навчальний сервіс платежів (лише admin)
 var payments = builder.AddProject<Projects.Payments_Api>("payments-api")
     .WithEndpoint("http", e => e.IsProxied = false)                   // http://localhost:5480
     .WithEnvironment("Jwt__SecretKey", jwtSecret)
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)
     .WithReference(keycloak).WaitFor(keycloak)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 var aggregator = builder.AddProject<Projects.Platform_Aggregator>("aggregator")
     .WithReference(booking).WithReference(catalog).WithReference(reviews)
     .WithReference(redis).WaitFor(redis)                              // Лаб. 06: кеш агрегованих відповідей
     .WaitFor(booking).WaitFor(catalog).WaitFor(reviews)               // Лаб. 07: чекає, поки сервіси стануть Healthy
     .WithEnvironment("Jwt__SecretKey", jwtSecret)
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)
     .WithEnvironment("IdentityServer__ClientId", "aggregator_service")   // Лаб. 09, Ч. 2: Client Credentials Flow
     .WithEnvironment("IdentityServer__ClientSecret", aggregatorClientSecret)
     .WithReference(keycloak).WaitFor(identityServer)
-    .WithHttpHealthCheck("/health");                                  // Лаб. 07: gRPC health трьох сервісів, Redis
+    .WithHttpHealthCheck("/health")                                  // Лаб. 07: gRPC health трьох сервісів, Redis
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 // ---------- Gateway: єдина точка входу на фіксованому порту 5000 ----------
 builder.AddProject<Projects.Platform_ApiGateway>("gateway")
@@ -142,8 +157,9 @@ builder.AddProject<Projects.Platform_ApiGateway>("gateway")
     .WaitFor(aggregator)
     .WithReference(authApi).WithReference(payments)                   // Лаб. 09: маршрути /auth/**, /users/**, /api/payments/**
     .WithEnvironment("Jwt__SecretKey", jwtSecret)                     // Лаб. 09: Gateway валідує JWT до проксіювання
-    .WithEnvironment("IdentityServer__Authority", IdentityServerUrl)
+    .WithIdentityServerAuthority(identityServer, IdentityServerUrl)
     .WithReference(keycloak)
-    .WithHttpHealthCheck("/health");                                  // Лаб. 07: процес Gateway (self)
+    .WithHttpHealthCheck("/health")                                  // Лаб. 07: процес Gateway (self)
+    .ForKubernetes();                                                 // Лаб. 10: лише рядки підключення / service discovery; без https у кластері
 
 builder.Build().Run();
