@@ -1,0 +1,109 @@
+$ pulumi up --yes --skip-preview
+Updating (dev):
+    pulumi:pulumi:Stack cinema-keycloak-dev  running 'dotnet build -nologo .\infra\keycloak'
+    pulumi:pulumi:Stack cinema-keycloak-dev    Определение проектов для восстановления...
+@ updating....
+    pulumi:pulumi:Stack cinema-keycloak-dev    Все проекты обновлены для восстановления.
+    pulumi:pulumi:Stack cinema-keycloak-dev    Cinema.Keycloak -> .\infra\keycloak\bin\Debug\net9.0\Cinema.Keycloak.dll
+    pulumi:pulumi:Stack cinema-keycloak-dev  
+    pulumi:pulumi:Stack cinema-keycloak-dev  Сборка успешно завершена.
+    pulumi:pulumi:Stack cinema-keycloak-dev      Предупреждений: 0
+    pulumi:pulumi:Stack cinema-keycloak-dev      Ошибок: 0
+    pulumi:pulumi:Stack cinema-keycloak-dev  'dotnet build -nologo .\infra\keycloak' completed successfully
+@ updating......
+
+@ updating....
+    pulumi:pulumi:Stack cinema-keycloak-dev running 'dotnet build -nologo .\infra\keycloak' completed successfully
+ +  keycloak:index:Group group-admin creating (0s) 
+ ~  keycloak:index:User user-john.manager updating (0s) [diff: -requiredActions]
+ +  keycloak:index:Group group-guest creating (0s) 
+ +  keycloak:index:Group group-manager creating (0s) 
+ ~  keycloak:index:User user-bob updating (0s) [diff: -requiredActions]
+ +  keycloak:index:Group group-user creating (0s) 
+ ~  keycloak:index:User user-alice updating (0s) [diff: -requiredActions]
+ ~  keycloak:index:User user-carol updating (0s) [diff: -requiredActions]
+ ~  keycloak:index:User user-dave updating (0s) [diff: -requiredActions]
+    keycloak:openid:ClientDefaultScopes aggregator-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+    keycloak:openid:ClientDefaultScopes aggregator-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:UserAttributeProtocolMapper orders.postman-permissions-mapper creating (0s) 
+    keycloak:openid:ClientDefaultScopes orders.postman-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+    keycloak:openid:ClientDefaultScopes orders.postman-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+    keycloak:openid:ClientDefaultScopes orders.bff-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+    keycloak:openid:ClientDefaultScopes orders.bff-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:UserAttributeProtocolMapper orders.swagger-permissions-mapper creating (0s) 
+ +  keycloak:openid:UserAttributeProtocolMapper orders.bff-permissions-mapper creating (0s) 
+    keycloak:openid:ClientDefaultScopes orders.swagger-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+    keycloak:openid:ClientDefaultScopes orders.swagger-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+@ updating....
+ ~  keycloak:index:User user-dave updated (0.61s) [diff: -requiredActions]
+ ~  keycloak:index:User user-alice updated (0.63s) [diff: -requiredActions]
+ ~  keycloak:index:User user-bob updated (0.64s) [diff: -requiredActions]
+ ~  keycloak:index:User user-carol updated (0.63s) [diff: -requiredActions]
+ +  keycloak:openid:UserAttributeProtocolMapper orders.swagger-permissions-mapper created (0.37s) 
+ +  keycloak:openid:UserAttributeProtocolMapper orders.bff-permissions-mapper created (0.37s) 
+ +  keycloak:openid:UserAttributeProtocolMapper orders.postman-permissions-mapper created (0.40s) 
+ ~  keycloak:index:User user-john.manager updated (0.69s) [diff: -requiredActions]
+ +  keycloak:index:Group group-user created (0.83s) 
+ +  keycloak:index:Group group-guest created (0.83s) 
+ +  keycloak:index:Group group-manager created (0.83s) 
+ +  keycloak:index:Group group-admin created (0.87s) 
+ +  keycloak:index:GroupRoles group-user-roles creating (0s) 
+ +  keycloak:index:UserGroups user-carol-groups creating (0s) 
+ +  keycloak:index:UserGroups user-dave-groups creating (0s) 
+ +  keycloak:index:GroupRoles group-guest-roles creating (0s) 
+ +  keycloak:index:UserGroups user-john.manager-groups creating (0s) 
+ +  keycloak:index:UserGroups user-bob-groups creating (0s) 
+ +  keycloak:index:GroupRoles group-manager-roles creating (0s) 
+ +  keycloak:index:UserGroups user-alice-groups creating (0s) 
+ +  keycloak:index:GroupRoles group-admin-roles creating (0s) 
+ +  keycloak:index:UserGroups user-carol-groups created (0.12s) 
+ +  keycloak:index:UserGroups user-dave-groups created (0.10s) 
+ +  keycloak:index:GroupRoles group-user-roles created (0.12s) 
+ +  keycloak:index:UserGroups user-john.manager-groups created (0.12s) 
+ +  keycloak:index:GroupRoles group-guest-roles created (0.14s) 
+ +  keycloak:index:UserGroups user-bob-groups created (0.14s) 
+ +  keycloak:index:UserGroups user-alice-groups created (0.15s) 
+ +  keycloak:index:GroupRoles group-manager-roles created (0.17s) 
+ +  keycloak:index:GroupRoles group-admin-roles created (0.19s) 
+    pulumi:pulumi:Stack cinema-keycloak-dev  
+Diagnostics:
+  keycloak:openid:ClientDefaultScopes (aggregator-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (orders.bff-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (orders.postman-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (orders.swagger-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+Outputs:
+    AdminConsoleUrl: "http://localhost:8080/admin/master/console/#/DevRealmDrivers"
+    ClientIds      : {
+        aggregator    : "aggregator"
+        orders-api    : "orders-api"
+        orders.bff    : "orders.bff"
+        orders.postman: "orders.postman"
+        orders.swagger: "orders.swagger"
+        payments-api  : "payments-api"
+        products-api  : "products-api"
+    }
+    ClientSecrets  : [secret]
+    RealmUrl       : "http://localhost:8080/realms/DevRealmDrivers"
+    Users          : [
+        [0]: "alice (admin)"
+        [1]: "bob (manager)"
+        [2]: "john.manager (manager)"
+        [3]: "carol (user)"
+        [4]: "dave (guest)"
+    ]
+
+Resources:
+    + 16 created
+    ~ 5 updated
+    21 changes. 78 unchanged
+
+Duration: 3s
+

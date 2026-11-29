@@ -1,0 +1,37 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reviews-api
+  labels:
+    app: reviews-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reviews-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: reviews-api
+    spec:
+      containers:
+      - name: reviews-api
+        image: reviews-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: grpc
+          containerPort: 5381
+        - name: http
+          containerPort: 5380
+        envFrom:
+        - configMapRef:
+            name: reviews-api-env
+        - secretRef:
+            name: reviews-api-extra-secrets
+        - secretRef:
+            name: reviews-api-secrets
+      terminationGracePeriodSeconds: 180

@@ -1,0 +1,91 @@
+$ aspirate destroy
+
+     _                    _           ___  
+    / \     ___   _ __   (_)  _ __   ( _ ) 
+   / _ \   / __| | '_ \  | | | '__|  / _ \ 
+  / ___ \  \__ \ | |_) | | | | |    | (_) |
+ /_/   \_\ |___/ | .__/  |_| |_|     \___/ 
+                 |_|                       
+Handle deployments of a .NET Aspire AppHost
+
+
+── Handling Aspirate State ─────────────────────────────────────────────────────
+(✔) Done:  State loaded successfully from 
+.\Platform.AppHost\aspirate-state.json
+. Will run without re-prompting for values.
+
+── Handling Aspirate Secrets ───────────────────────────────────────────────────
+Secret State have been loaded, but the current command does not need to decrypt 
+them.
+Non-interactive mode enabled.
+
+── Handle Removal from Cluster ─────────────────────────────────────────────────
+
+Executing: kubectl delete -k 
+.\Platform.AppHost\aspirate-output 
+--wait=false against kubernetes context docker-desktop.
+configmap "aggregator-env" deleted from default namespace
+configmap "auth-api-env" deleted from default namespace
+configmap "booking-api-env" deleted from default namespace
+configmap "catalog-api-env" deleted from default namespace
+configmap "gateway-env" deleted from default namespace
+configmap "identityserver-env" deleted from default namespace
+configmap "identityserver-sql-env" deleted from default namespace
+configmap "keycloak-env" deleted from default namespace
+configmap "messaging-env" deleted from default namespace
+configmap "mongo-env" deleted from default namespace
+configmap "payments-api-env" deleted from default namespace
+configmap "redis-env" deleted from default namespace
+configmap "reviews-api-env" deleted from default namespace
+configmap "sql-env" deleted from default namespace
+secret "aggregator-extra-secrets" deleted from default namespace
+secret "aggregator-secrets" deleted from default namespace
+secret "auth-api-extra-secrets" deleted from default namespace
+secret "auth-api-secrets" deleted from default namespace
+secret "booking-api-extra-secrets" deleted from default namespace
+secret "booking-api-secrets" deleted from default namespace
+secret "catalog-api-extra-secrets" deleted from default namespace
+secret "catalog-api-secrets" deleted from default namespace
+secret "gateway-extra-secrets" deleted from default namespace
+secret "identityserver-extra-secrets" deleted from default namespace
+secret "identityserver-secrets" deleted from default namespace
+secret "identityserver-sql-secrets" deleted from default namespace
+secret "keycloak-extra-secrets" deleted from default namespace
+secret "messaging-extra-secrets" deleted from default namespace
+secret "mongo-extra-secrets" deleted from default namespace
+secret "payments-api-extra-secrets" deleted from default namespace
+secret "redis-extra-secrets" deleted from default namespace
+secret "reviews-api-extra-secrets" deleted from default namespace
+secret "reviews-api-secrets" deleted from default namespace
+secret "sql-secrets" deleted from default namespace
+service "aggregator" deleted from default namespace
+service "auth-api" deleted from default namespace
+service "booking-api" deleted from default namespace
+service "catalog-api" deleted from default namespace
+service "gateway" deleted from default namespace
+service "identityserver" deleted from default namespace
+service "identityserver-sql" deleted from default namespace
+service "keycloak" deleted from default namespace
+service "messaging" deleted from default namespace
+service "mongo" deleted from default namespace
+service "payments-api" deleted from default namespace
+service "redis" deleted from default namespace
+service "reviews-api" deleted from default namespace
+service "sql" deleted from default namespace
+deployment.apps "aggregator" deleted from default namespace
+deployment.apps "auth-api" deleted from default namespace
+deployment.apps "booking-api" deleted from default namespace
+deployment.apps "catalog-api" deleted from default namespace
+deployment.apps "gateway" deleted from default namespace
+deployment.apps "identityserver" deleted from default namespace
+deployment.apps "payments-api" deleted from default namespace
+deployment.apps "reviews-api" deleted from default namespace
+statefulset.apps "identityserver-sql" deleted from default namespace
+statefulset.apps "keycloak" deleted from default namespace
+statefulset.apps "messaging" deleted from default namespace
+statefulset.apps "mongo" deleted from default namespace
+statefulset.apps "redis" deleted from default namespace
+statefulset.apps "sql" deleted from default namespace
+(✔) Done: Deployments removed from cluster 'docker-desktop'
+
+ 🚀 Execution Completed 🚀

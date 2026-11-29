@@ -1,0 +1,32 @@
+resources:
+- deployment.yaml
+- service.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+- name: gateway-env
+  literals:
+    - OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY=in_memory
+    - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+    - HTTP_PORTS=8080
+    - services__booking-api__grpc__0=booking-api:5181
+    - services__booking-api__http__0=http://booking-api:5180
+    - services__catalog-api__grpc__0=catalog-api:5281
+    - services__catalog-api__http__0=http://catalog-api:5280
+    - services__reviews-api__grpc__0=reviews-api:5381
+    - services__reviews-api__http__0=http://reviews-api:5380
+    - services__aggregator__http__0=http://aggregator:8080
+    - services__auth-api__http__0=http://auth-api:8080
+    - services__payments-api__http__0=http://payments-api:8080
+    - IdentityServer__Authority=http://identityserver:8080
+    - services__keycloak__http__0=http://keycloak:8080
+    - ASPNETCORE_ENVIRONMENT=Staging
+    - ASPNETCORE_URLS=http://+:8080;
+
+
+secretGenerator:
+- name: gateway-extra-secrets
+  envs:
+  - .gateway.extra.secrets

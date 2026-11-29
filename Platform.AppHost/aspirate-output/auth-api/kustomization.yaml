@@ -1,0 +1,23 @@
+resources:
+- deployment.yaml
+- service.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+- name: auth-api-env
+  literals:
+    - OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY=in_memory
+    - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+    - HTTP_PORTS=8080
+    - ASPNETCORE_ENVIRONMENT=Staging
+    - ASPNETCORE_URLS=http://+:8080;
+
+secretGenerator:
+- name: auth-api-secrets
+  envs:
+  - .auth-api.secrets
+- name: auth-api-extra-secrets
+  envs:
+  - .auth-api.extra.secrets
