@@ -49,6 +49,31 @@ public sealed class PermissionAuthorizationTests
     }
 
     [Theory]
+    [InlineData("orders:update", true)]
+    [InlineData("products:publish", true)]
+    [InlineData("orders:delete", false)]
+    [InlineData("payments:read", false)]
+    public async Task Keycloak_permissions_claim_from_protocol_mapper(string permission, bool expected)
+    {
+        // звичайний access token manager: claim permissions (multivalued) від mapper-а, без authorization (не RPT)
+        var claims = new[] { "orders:read", "orders:update", "orders:approve", "products:read", "products:update", "products:publish" }
+            .Select(p => new Claim("permissions", p))
+            .Append(new Claim("sub", "kc-manager")).Append(new Claim("role", "manager"))
+            .Append(new Claim(PlatformClaims.TokenSource, PlatformAuth.KeycloakScheme));
+        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "Keycloak", "preferred_username", "role"));
+        Assert.Equal(expected, await AllowedAsync(user, new PermissionRequirement(permission)));
+    }
+
+    [Fact]
+    public async Task Permissions_claim_is_ignored_for_other_identity_providers()
+    {
+        var forged = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("sub", "u1"), new Claim("permissions", "payments:refund"),
+             new Claim(PlatformClaims.TokenSource, PlatformAuth.AuthServiceScheme)], "AuthService", "unique_name", "role"));
+        Assert.False(await AllowedAsync(forged, new PermissionRequirement(Permissions.Payments.Refund)));
+    }
+
+    [Theory]
     [InlineData("Admin", "payments:refund", true)]
     [InlineData("Admin", "orders:delete", true)]
     [InlineData("User", "orders:create", true)]
@@ -67,12 +92,23 @@ public sealed class PermissionAuthorizationTests
     [InlineData("orders_api", "orders.write", false)]
     [InlineData("orders.write", "orders.read", true)]
     [InlineData("products_api", "orders.read", false)]
+    [InlineData("payments_api", "payments_api", true)]
+    [InlineData("orders_api", "payments_api", false)]
     public async Task IdentityServer_scope_policies(string scope, string policy, bool expected)
     {
         var client = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("client_id", "aggregator_service"), new Claim("scope", scope),
              new Claim(PlatformClaims.TokenSource, PlatformAuth.IdentityServerScheme)], "IdentityServer"));
         Assert.Equal(expected, await AllowedAsync(client, new ScopeRequirement(policy)));
+    }
+
+    [Theory]
+    [InlineData("admin", true)]
+    [InlineData("manager", false)]
+    public async Task Payments_api_scope_policy_for_keycloak_tokens(string role, bool expected)
+    {
+        var rpt = role == "admin" ? """{"permissions":[{"rsname":"payments-api","scopes":["payments:read"]}]}""" : ManagerRpt;
+        Assert.Equal(expected, await AllowedAsync(KeycloakUser(role, rpt), new ScopeRequirement(Scopes.PaymentsApi)));
     }
 
     [Fact]

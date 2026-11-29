@@ -23,6 +23,11 @@ public sealed class MovieQuery
     public string SortBy { get; init; } = "title";
     /// <summary>asc | desc</summary>
     public string SortDir { get; init; } = "asc";
+    /// <summary>
+    /// Лаб. 09: лише опубліковані фільми. Значення із запиту ігнорується — контролер завжди перезаписує його для тих, хто не може керувати
+    /// каталогом (guest / user мають products:read «лише публічні товари»). Входить у ключ кешу списку.
+    /// </summary>
+    public bool PublishedOnly { get; set; }
 }
 
 public sealed record MovieListItemDto

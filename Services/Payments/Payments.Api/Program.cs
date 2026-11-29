@@ -68,7 +68,8 @@ builder.Services.AddAuthorization(options =>
 {
     foreach (var permission in Permissions.Payments.All)
         options.AddPolicy(permission, p => p.Requirements.Add(new PermissionRequirement(permission)));
-
+    // Лаб. 09, Ч. 2: scope-based політика IdentityServer (API resource payments_api)
+    options.AddPolicy(Scopes.PaymentsApi, p => p.Requirements.Add(new ScopeRequirement(Scopes.PaymentsApi)));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, ScopeAuthorizationHandler>();

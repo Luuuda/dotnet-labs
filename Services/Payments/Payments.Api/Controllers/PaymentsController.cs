@@ -13,6 +13,7 @@ namespace Payments.Api.Controllers;
 [ApiController]
 [Route("api/payments")]
 [Authorize]
+[Authorize(Policy = Scopes.PaymentsApi)]   // Ч. 2: scope payments_api (для Keycloak / Auth Service — будь-який payments:*)
 [Produces("application/json")]
 public sealed class PaymentsController(PaymentStore store, ILogger<PaymentsController> logger) : ControllerBase
 {

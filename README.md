@@ -106,7 +106,7 @@ AppHost піднімає два контейнери з постійними т�
 ```powershell
 dotnet test Platform.slnx
 ```
-Інтеграційні й API-тести з реальною БД пропускаються, якщо не задано змінні `CINEMA_TEST_DB`, `CATALOG_TEST_DB`, `REVIEWS_TEST_MONGO` (див. README сервісів). З базами Лаб. 01 (контейнери `cinema-mssql`, `cinema-mongo`) останній прогін: **151 з 151** (Booking 42, Catalog 49, Reviews 60). Лаб. 09: `Auth.Tests` — 22 модульні тести, БД не потрібна.
+Інтеграційні й API-тести з реальною БД пропускаються, якщо не задано змінні `CINEMA_TEST_DB`, `CATALOG_TEST_DB`, `REVIEWS_TEST_MONGO` (див. README сервісів). З базами Лаб. 01 (контейнери `cinema-mssql`, `cinema-mongo`) останній прогін: **151 з 151** (Booking 42, Catalog 49, Reviews 60). Лаб. 09: `Auth.Tests` — 31 модульний тест, БД не потрібна.
 
 ### Docker-образи
 
@@ -528,8 +528,8 @@ API Resources `orders_api`, `products_api`, `reviews_api`, `payments_api` (user 
 Keycloak піднімає Aspire (траєкторія А): `builder.AddKeycloak("keycloak", 8080).WithDataVolume(...)`; сервіси — `AddKeycloakJwtBearer(serviceName: "keycloak", realm: "DevRealmDrivers")`. Realm створює Pulumi-проєкт [infra/keycloak](infra/keycloak):
 
 * [PermissionMatrix.cs](infra/keycloak/PermissionMatrix.cs) — матриця з методички: Resource Server-и `orders-api`, `products-api`, `payments-api`, їхні scopes і ролі, яким кожен scope дозволено;
-* [KeycloakStack.cs](infra/keycloak/KeycloakStack.cs) — realm, realm-ролі `admin / manager / user / guest`, на кожному Resource Server: authorization scopes, resource, role policy на кожну роль, scope permission на кожен scope (Decision Strategy AFFIRMATIVE, Policy Enforcement ENFORCING); composite-роль `platform-reader` для service account; client scopes `*_mgmt` з audience mappers; тестові користувачі (тимчасові паролі); outputs `RealmUrl`, `AdminConsoleUrl`, `ClientIds`, `ClientSecrets`;
-* [ClientFactory.cs](infra/keycloak/ClientFactory.cs) (factory pattern: Authorization Code, PKCE, Client Credentials, Resource Server) і [KeycloakExtensions.cs](infra/keycloak/KeycloakExtensions.cs) (extension methods: default scopes, mapper ролей, audience scope).
+* [KeycloakStack.cs](infra/keycloak/KeycloakStack.cs) — realm, realm-ролі `admin / manager / user / guest` і групи ролей (`admins`, `managers`, `users`, `guests`) з атрибутом `permissions`, обчисленим з тієї ж матриці; на кожному Resource Server: authorization scopes, resource, role policy на кожну роль, scope permission на кожен scope (Decision Strategy AFFIRMATIVE, Policy Enforcement ENFORCING); composite-роль `platform-reader` для service account; client scopes `*_mgmt` з audience mappers; тестові користувачі (тимчасові паролі); outputs `RealmUrl`, `AdminConsoleUrl`, `ClientIds`, `ClientSecrets`;
+* [ClientFactory.cs](infra/keycloak/ClientFactory.cs) (factory pattern: Authorization Code, PKCE, Client Credentials, Resource Server) і [KeycloakExtensions.cs](infra/keycloak/KeycloakExtensions.cs) (extension methods: default scopes, mapper ролей, **protocol mapper для claim `permissions`**, audience scope).
 
 ```powershell
 cd infra/keycloak
@@ -537,13 +537,13 @@ pulumi login --local                     # або PULUMI_BACKEND_URL
 pulumi stack init dev
 pulumi config set --secret adminPassword (dotnet user-secrets list --project ..\..\Platform.AppHost | sls 'keycloak-password').ToString().Split(' = ')[1]
 pulumi config set --secret userPassword "<пароль тестових користувачів>"
-pulumi preview                           # 83 ресурси: realm, ролі, clients, scopes, policies, permissions, users
+pulumi preview                           # 99 ресурсів: realm, ролі, групи, clients, mappers, scopes, policies, permissions, users
 pulumi up
 pulumi stack output                      # RealmUrl, AdminConsoleUrl, ClientIds, ClientSecrets ([secret])
 pulumi destroy                           # після демонстрації
 ```
 
-Сервіс приймає рішення локально, лише з токена: `[RequirePermission("orders:update")]` — це `AuthorizeAttribute` з політикою, яку перевіряє `PermissionAuthorizationHandler` ([PermissionAuthorization.cs](Platform.ServiceDefaults/Security/PermissionAuthorization.cs)). Джерело permissions залежить від IdP: Keycloak — claim `authorization.permissions[].scopes` у RPT (`grant_type=urn:ietf:params:oauth:grant-type:uma-ticket`, `audience=<resource server>`); IdentityServer — scopes; Auth Service — ролі (Admin — усе, User — `orders:read`, `orders:create`, `products:read`). `[RequirePermission]` стоїть на всіх endpoints booking-api (orders), catalog-api (products) і payments-api. Нестача permission — 403 (а не 500).
+Сервіс приймає рішення локально, лише з токена: `[RequirePermission("orders:update")]` — це `AuthorizeAttribute` з політикою, яку перевіряє `PermissionAuthorizationHandler` ([PermissionAuthorization.cs](Platform.ServiceDefaults/Security/PermissionAuthorization.cs)). Джерело permissions залежить від IdP: Keycloak — claim `permissions` звичайного access token (protocol mapper: токен manager містить `realm_access.roles = [manager]` і `permissions` = orders:read / update / approve, products:read / update / publish — [jwt-keycloak-manager.json](docs/lab09/jwt-keycloak-manager.json)) або `authorization.permissions[].scopes` у RPT (`grant_type=urn:ietf:params:oauth:grant-type:uma-ticket`, `audience=<resource server>`); IdentityServer — scopes; Auth Service — ролі (Admin — усе, User — `orders:read`, `orders:create`, `products:read`). `[RequirePermission]` стоїть на всіх endpoints booking-api (orders), catalog-api (products) і payments-api; payments-api додатково має scope-політику `payments_api`. Нестача permission — 403 (а не 500). Guest має `products:read` «лише публічні товари»: список фільмів для того, хто не має `products:update` / `products:publish`, містить лише опубліковані, а картка неопублікованого фільму — 404.
 
 **Фактична матриця** (через Gateway, токени Keycloak, [docs/lab09/matrix.md](docs/lab09/matrix.md)):
 
@@ -569,11 +569,11 @@ pulumi destroy                           # після демонстрації
 
 ### 10.4. Демонстрація
 
-Скрипти [docs/lab09/scripts](docs/lab09/scripts) проходять усі flows і записують результат: [demo-auth.md](docs/lab09/demo-auth.md) (Частина 1), [demo-is.md](docs/lab09/demo-is.md) (Частина 2), [demo-kc.md](docs/lab09/demo-kc.md) (Частина 3). Логи `pulumi preview / up / stack output / destroy` — у [docs/lab09/pulumi](docs/lab09/pulumi). Колекція Postman — [docs/lab09/Lab09.postman_collection.json](docs/lab09/Lab09.postman_collection.json) (секрети задаються змінними колекції).
+Скрипти [docs/lab09/scripts](docs/lab09/scripts) проходять усі flows і записують результат: [demo-auth.md](docs/lab09/demo-auth.md) (Частина 1), [demo-is.md](docs/lab09/demo-is.md) (Частина 2), [demo-kc.md](docs/lab09/demo-kc.md) (Частина 3). Логи `pulumi preview / up / stack output / destroy` і оновлення стеку (групи + mapper `permissions`, `pulumi-up-update.txt`) — у [docs/lab09/pulumi](docs/lab09/pulumi). Колекція Postman — [docs/lab09/Lab09.postman_collection.json](docs/lab09/Lab09.postman_collection.json) (секрети задаються змінними колекції).
 
 Декодовані JWT: [Auth Service з ролями](docs/lab09/jwt-auth-service.json), [Client Credentials без `sub`](docs/lab09/jwt-client-credentials.json), [Keycloak manager з permissions](docs/lab09/jwt-keycloak-manager.json), [IdentityServer, користувач з роллю](docs/lab09/jwt-identityserver-user.json).
 
-Тести: `Services/Auth/Auth.Tests` — JWT (claims, 15 хв, 7 днів, хеш), матриця permissions manager, ролі Auth Service, scope-політики IdentityServer. API-тести сервісів відправляють токен адміністратора Auth Service, тож проходять через справжній конвеєр автентифікації.
+Тести: `Services/Auth/Auth.Tests` (31) — JWT (claims, 15 хв, 7 днів, хеш), матриця permissions manager (RPT і claim `permissions`), ролі Auth Service, scope-політики IdentityServer. API-тести сервісів відправляють токен адміністратора Auth Service, тож проходять через справжній конвеєр автентифікації.
 
 ## 11. Політика дублювання даних
 

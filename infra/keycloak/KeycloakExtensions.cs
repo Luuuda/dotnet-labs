@@ -45,6 +45,30 @@ public static class KeycloakExtensions
         return client;
     }
 
+    /// <summary>
+    /// Protocol mapper для claim <c>permissions</c>: усі permissions користувача (з атрибута групи його ролі, див.
+    /// KeycloakStack) потрапляють у звичайний access token масивом <c>"permissions": ["orders:read", …]</c> —
+    /// токен містить усі надані permissions і мікросервіс перевіряє їх локально, без окремого запиту RPT.
+    /// </summary>
+    public static Client WithPermissionsMapper(this Client client, Output<string> realmId, ProviderResource provider)
+    {
+        _ = new UserAttributeProtocolMapper($"{client.GetResourceName()}-permissions-mapper", new UserAttributeProtocolMapperArgs
+        {
+            RealmId = realmId,
+            ClientId = client.Id,
+            Name = "permissions",
+            UserAttribute = "permissions",
+            ClaimName = "permissions",
+            ClaimValueType = "String",
+            Multivalued = true,
+            AggregateAttributes = true,
+            AddToAccessToken = true,
+            AddToIdToken = false,
+            AddToUserinfo = true,
+        }, new CustomResourceOptions { Provider = provider });
+        return client;
+    }
+
     /// <summary>Client scope «*_mgmt» з audience mapper: токен отримує aud = Resource Server (наприклад, orders-api).</summary>
     public static ClientScope AudienceScope(string name, string audience, Output<string> realmId, ProviderResource provider, Resource audienceClient)
     {

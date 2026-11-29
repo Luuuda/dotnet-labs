@@ -31,9 +31,9 @@ Required actions (паролі вже змінено попереднім зап
 Паролі тестових користувачів встановлено постійними (перший вхід / зміна пароля).
 
 ### Декодований звичайний access token Keycloak (bob, manager) {
-  "exp": 1795909988,
-  "iat": 1795909088,
-  "jti": "onrtro:7838551a-3d8b-5d1f-7f00-36f1774b420c",
+  "exp": 1795937042,
+  "iat": 1795936142,
+  "jti": "onrtro:f5794d51-207e-ecfc-5e77-e6fa600f2ec6",
   "iss": "http://localhost:8080/realms/DevRealmDrivers",
   "aud": [
     "payments-api",
@@ -45,7 +45,7 @@ Required actions (паролі вже змінено попереднім зап
   "sub": "95c572f9-592d-4314-a16a-872364d14311",
   "typ": "Bearer",
   "azp": "orders.postman",
-  "sid": "Vm8uICVspey8_VaI2wT1KFBQ",
+  "sid": "X6oq8hYKjGHR6N1SEldkDkre",
   "acr": "1",
   "realm_access": {
     "roles": [
@@ -66,6 +66,14 @@ Required actions (паролі вже змінено попереднім зап
   },
   "scope": "openid profile reviews_mgmt products_mgmt payments_mgmt orders_mgmt email",
   "email_verified": true,
+  "permissions": [
+    "orders:read",
+    "products:read",
+    "products:update",
+    "orders:update",
+    "orders:approve",
+    "products:publish"
+  ],
   "roles": [
     "manager",
     "offline_access",
@@ -80,15 +88,15 @@ Required actions (паролі вже змінено попереднім зап
 }
 
 ### Декодований RPT bob (manager) для orders-api — authorization.permissions {
-  "exp": 1795909988,
-  "iat": 1795909088,
-  "jti": "ntrtna:d7be6ef5-68d1-2d6c-6ea2-73c64dcc0cff",
+  "exp": 1795937043,
+  "iat": 1795936143,
+  "jti": "ntrtna:e56a1ce6-1b8e-cc63-b191-ef927ae2f87d",
   "iss": "http://localhost:8080/realms/DevRealmDrivers",
   "aud": "orders-api",
   "sub": "95c572f9-592d-4314-a16a-872364d14311",
   "typ": "Bearer",
   "azp": "orders.postman",
-  "sid": "Vm8uICVspey8_VaI2wT1KFBQ",
+  "sid": "X6oq8hYKjGHR6N1SEldkDkre",
   "acr": "1",
   "realm_access": {
     "roles": [
@@ -183,6 +191,55 @@ Required actions (паролі вже змінено попереднім зап
 
 ### john.manager DELETE /api/bookings/123 (orders:delete немає)
 → HTTP 403
+
+### Claim permissions у звичайному access token (protocol mapper) {
+  "alice": [
+    "payments:process",
+    "products:create",
+    "products:update",
+    "orders:delete",
+    "orders:approve",
+    "orders:read",
+    "products:read",
+    "payments:refund",
+    "orders:create",
+    "orders:update",
+    "products:publish",
+    "payments:read",
+    "products:delete"
+  ],
+  "bob": [
+    "orders:read",
+    "products:read",
+    "products:update",
+    "orders:update",
+    "orders:approve",
+    "products:publish"
+  ],
+  "carol": [
+    "orders:read",
+    "products:read",
+    "orders:create"
+  ],
+  "dave": [
+    "products:read"
+  ]
+}
+
+### bob (manager), звичайний токен з claim permissions: PUT /api/bookings/{id}
+→ HTTP 200
+
+### bob (manager), звичайний токен: DELETE /api/bookings/{id} (orders:delete немає)
+→ HTTP 403
+
+### guest GET /api/movies/{id} неопублікованого фільму (лише публічні товари)
+→ HTTP 404
+
+### manager GET /api/movies/{id} неопублікованого фільму
+→ HTTP 200
+
+### guest GET /api/movies/{id} після публікації
+→ HTTP 200
 
 ### Фактична матриця HTTP-кодів (Gateway :5000, токени Keycloak / RPT)
 

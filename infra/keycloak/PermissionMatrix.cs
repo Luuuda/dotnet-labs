@@ -42,6 +42,10 @@ public static class PermissionMatrix
         }, []),
     ];
 
+    /// <summary>Усі permissions ролі на всіх Resource Server-ах (значення атрибута групи для mapper-а claim permissions).</summary>
+    public static string[] PermissionsOf(string role) =>
+        ResourceServers.SelectMany(rs => rs.ScopeRoles.Where(kv => kv.Value.Contains(role)).Select(kv => kv.Key)).ToArray();
+
     /// <summary>Тестові користувачі: по одному на кожну роль (+ john.manager з прикладу методички).</summary>
     public static readonly (string UserName, string FirstName, string LastName, string Role)[] Users =
     [
