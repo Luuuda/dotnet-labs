@@ -121,6 +121,25 @@ const rpt = (accessToken, audience) => http('POST', `${KC}/realms/${R}/protocol/
   j = await http('DELETE', '/api/bookings/123', { token: johnRpt });
   step('john.manager DELETE /api/bookings/123 (orders:delete немає)', j);
 
+  // protocol mapper permissions: звичайний access token (без RPT) теж містить усі permissions користувача
+  log('\n### Claim permissions у звичайному access token (protocol mapper)', Object.fromEntries(Object.keys(ROLES).map(u => [u, decode(tokens[u].plain).payload.permissions || []])));
+  const bobPut = await newBooking(), bobDel = await newBooking();
+  await http('POST', `${B}/api/bookings/${bobDel}/cancel`, { token: A['orders-api'], body: { reason: 'lab09' } });
+  j = await http('PUT', `/api/bookings/${bobPut}`, { token: tokens.bob.plain, body: { contactEmail: 'bob@cinema.local', comment: 'plain token' } });
+  step('bob (manager), звичайний токен з claim permissions: PUT /api/bookings/{id}', j);
+  j = await http('DELETE', `/api/bookings/${bobDel}`, { token: tokens.bob.plain });
+  step('bob (manager), звичайний токен: DELETE /api/bookings/{id} (orders:delete немає)', j);
+
+  // guest: products:read «лише публічні товари»
+  const draft = await newMovie();
+  j = await http('GET', `/api/movies/${draft.id}`, { token: tokens.dave.plain });
+  step('guest GET /api/movies/{id} неопублікованого фільму (лише публічні товари)', j);
+  j = await http('GET', `/api/movies/${draft.id}`, { token: tokens.bob.plain });
+  step('manager GET /api/movies/{id} неопублікованого фільму', j);
+  await http('POST', `/api/movies/${draft.id}/publish`, { token: tokens.bob.plain });
+  j = await http('GET', `/api/movies/${draft.id}`, { token: tokens.dave.plain });
+  step('guest GET /api/movies/{id} після публікації', j);
+
   const cols = ['endpoint', 'без токена', 'admin', 'manager', 'user', 'guest'];
   const md = ['| ' + cols.join(' | ') + ' |', '|' + cols.map(() => '---').join('|') + '|', ...rows.map(r => '| ' + cols.map(c => c === 'endpoint' ? '`' + r[c] + '`' : r[c]).join(' | ') + ' |')].join('\n');
   log('\n### Фактична матриця HTTP-кодів (Gateway :5000, токени Keycloak / RPT)\n\n' + md);

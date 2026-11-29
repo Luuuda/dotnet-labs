@@ -29,6 +29,8 @@ public sealed class RequirePermissionAttribute : AuthorizeAttribute
 /// <item><b>Keycloak</b> (RPT, Authorization Services): claim <c>authorization</c> =
 /// <c>{"permissions":[{"rsname":"orders-api","scopes":["orders:read",…]}]}</c> — шукаємо scope у записі свого
 /// Resource Server;</item>
+/// <item><b>Keycloak</b> (звичайний access token): claim <c>permissions</c> = <c>["orders:read", …]</c>, який додає
+/// protocol mapper permissions (infra/keycloak, KeycloakExtensions.WithPermissionsMapper);</item>
 /// <item><b>IdentityServer</b>: OAuth-scopes (<c>orders.read</c> → orders:read; <c>orders.write</c> → create / update /
 /// delete / approve; <c>orders_api</c> — лише читання);</item>
 /// <item><b>Auth Service</b>: ролі з токена (Admin — усі permissions; User — як роль user у матриці).</item>
@@ -61,6 +63,19 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
                             if (scope.GetString() is { } s) granted.Add(s);
         }
 
+        // 1б) Keycloak: claim permissions від protocol mapper-а (лише для токенів Keycloak — інші IdP його не видають)
+        if (user.HasClaim(c => c.Type == PlatformClaims.TokenSource && c.Value == PlatformAuth.KeycloakScheme))
+            foreach (var claim in user.FindAll("permissions"))
+            {
+                if (claim.Value.StartsWith('['))                                  // масив одним claim (залежить від handler-а JWT)
+                {
+                    using var array = JsonDocument.Parse(claim.Value);
+                    foreach (var item in array.RootElement.EnumerateArray())
+                        if (item.GetString() is { } v) granted.Add(v);
+                }
+                else granted.Add(claim.Value);
+            }
+
         // 2) IdentityServer: OAuth-scopes
         foreach (var scope in user.FindAll("scope").SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)))
             switch (scope)
@@ -72,7 +87,7 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
                 case Scopes.PaymentsApi: granted.UnionWith(Permissions.Payments.All); break;
             }
 
-        // 3) Auth Service: ролі User / Admin. (Ролі Keycloak permissions не дають — лише RPT з authorization.)
+        // 3) Auth Service: ролі User / Admin. (Ролі Keycloak самі permissions не дають — лише authorization / permissions.)
         if (user.HasClaim(c => c.Type == PlatformClaims.TokenSource && c.Value == PlatformAuth.AuthServiceScheme))
         {
             if (user.IsInRole("Admin"))
@@ -111,7 +126,8 @@ public sealed class ScopeAuthorizationHandler : AuthorizationHandler<ScopeRequir
         if (context.User.Identity?.IsAuthenticated != true) return Task.CompletedTask;
 
         var scopes = context.User.FindAll("scope").SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToHashSet();
-        var resource = requirement.Scope.Split('.')[0];                       // orders.read → orders
+        var isApiScope = requirement.Scope.EndsWith("_api", StringComparison.Ordinal);   // payments_api — доступ до API загалом
+        var resource = isApiScope ? requirement.Scope[..^4] : requirement.Scope.Split('.')[0];   // orders.read → orders
         var ok = scopes.Contains(requirement.Scope)
                  || (requirement.Scope.EndsWith(".read", StringComparison.Ordinal)
                      && (scopes.Contains(resource + ".write") || scopes.Contains(resource + "_api")));
@@ -120,9 +136,11 @@ public sealed class ScopeAuthorizationHandler : AuthorizationHandler<ScopeRequir
         {
             // Auth Service / Keycloak: еквівалент через permissions (read → <resource>:read, write → будь-який запис)
             var granted = PermissionAuthorizationHandler.GrantedPermissions(context.User);
-            ok = requirement.Scope.EndsWith(".read", StringComparison.Ordinal)
-                ? granted.Contains(resource + ":read")
-                : granted.Any(p => p.StartsWith(resource + ":", StringComparison.Ordinal) && !p.EndsWith(":read", StringComparison.Ordinal));
+            ok = isApiScope
+                ? granted.Any(p => p.StartsWith(resource + ":", StringComparison.Ordinal))
+                : requirement.Scope.EndsWith(".read", StringComparison.Ordinal)
+                    ? granted.Contains(resource + ":read")
+                    : granted.Any(p => p.StartsWith(resource + ":", StringComparison.Ordinal) && !p.EndsWith(":read", StringComparison.Ordinal));
         }
         if (ok) context.Succeed(requirement);
         return Task.CompletedTask;

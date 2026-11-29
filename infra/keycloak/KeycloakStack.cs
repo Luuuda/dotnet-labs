@@ -178,15 +178,18 @@ public sealed class KeycloakStack : Stack
         var postman = factory.AuthorizationCode("orders.postman", "Postman (Authorization Code)",
                 ["https://oauth.pstmn.io/v1/callback"], directAccessGrants: true)
             .WithDefaultScopes(realmId, provider, apiScopes)
-            .WithRealmRolesMapper(realmId, provider);
+            .WithRealmRolesMapper(realmId, provider)
+            .WithPermissionsMapper(realmId, provider);
         var swagger = factory.PublicPkce("orders.swagger", "Swagger UI (PKCE)",
                 ["http://localhost:5180/swagger/oauth2-redirect.html", "http://localhost:5280/swagger/oauth2-redirect.html"],
                 ["http://localhost:5180", "http://localhost:5280"])
             .WithDefaultScopes(realmId, provider, apiScopes)
-            .WithRealmRolesMapper(realmId, provider);
+            .WithRealmRolesMapper(realmId, provider)
+            .WithPermissionsMapper(realmId, provider);
         var bff = factory.AuthorizationCode("orders.bff", "Gateway BFF (Authorization Code)", ["http://localhost:5000/signin-oidc"])
             .WithDefaultScopes(realmId, provider, apiScopes)
-            .WithRealmRolesMapper(realmId, provider);
+            .WithRealmRolesMapper(realmId, provider)
+            .WithPermissionsMapper(realmId, provider);
         var aggregator = factory.ClientCredentials("aggregator", "Platform.Aggregator (Client Credentials)")
             .WithDefaultScopes(realmId, provider, apiScopes.Where(s => s.GetResourceName() != "payments_mgmt"));
         _ = new ClientServiceAccountRealmRole("aggregator-platform-reader", new ClientServiceAccountRealmRoleArgs
@@ -195,6 +198,26 @@ public sealed class KeycloakStack : Stack
             ServiceAccountUserId = aggregator.ServiceAccountUserId,
             Role = platformReader.Name,
         }, opts);
+
+        // ---------- групи ролей: атрибут permissions (джерело для protocol mapper-а claim permissions) ----------
+        // Значення обчислюється з тієї ж матриці, що й Permission Policies, тому claim permissions і RPT завжди збігаються.
+        var groups = PermissionMatrix.RealmRoles.ToDictionary(r => r, r =>
+        {
+            var permissions = PermissionMatrix.PermissionsOf(r);
+            var group = new Group($"group-{r}", new GroupArgs
+            {
+                RealmId = realmId,
+                Name = $"{r}s",
+                Attributes = permissions.Length == 0
+                    ? new InputMap<string>()
+                    : new InputMap<string> { ["permissions"] = string.Join("##", permissions) },   // ## — кілька значень атрибута
+            }, opts);
+            _ = new GroupRoles($"group-{r}-roles", new GroupRolesArgs
+            {
+                RealmId = realmId, GroupId = group.Id, RoleIds = [roles[r].Id], Exhaustive = true,
+            }, opts);
+            return group;
+        });
 
         // ---------- 3.4: тестові користувачі (тимчасові паролі, підтверджений email, ролі) ----------
         var users = new List<string>();
@@ -217,6 +240,13 @@ public sealed class KeycloakStack : Stack
                 UserId = user.Id,
                 RoleIds = [roles[role].Id],
                 Exhaustive = false,                                  // default-roles realm лишаються
+            }, opts);
+            _ = new UserGroups($"user-{userName}-groups", new UserGroupsArgs
+            {
+                RealmId = realmId,
+                UserId = user.Id,
+                GroupIds = [groups[role].Id],
+                Exhaustive = false,
             }, opts);
             users.Add($"{userName} ({role})");
         }

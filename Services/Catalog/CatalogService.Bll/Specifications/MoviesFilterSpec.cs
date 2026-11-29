@@ -24,6 +24,7 @@ public sealed class MoviesFilterSpec : Specification<Movie>
         }
         if (!string.IsNullOrWhiteSpace(q.Genre))
             Query.Where(m => m.MovieGenres.Any(mg => mg.Genre.Slug == q.Genre));
+        if (q.PublishedOnly) Query.Where(m => m.IsPublished);                 // Лаб. 09: guest / user — лише публічні
         if (q.YearFrom is not null) Query.Where(m => m.ReleaseYear >= q.YearFrom);
         if (q.YearTo is not null) Query.Where(m => m.ReleaseYear <= q.YearTo);
         if (q.AgeRating is not null) Query.Where(m => m.AgeRating == q.AgeRating);

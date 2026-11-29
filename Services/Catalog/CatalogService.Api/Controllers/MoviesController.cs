@@ -32,6 +32,7 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
         [FromQuery] MovieQuery query, [FromServices] IValidator<MovieQuery> validator, CancellationToken ct)
     {
         if (!await IsValidAsync(validator, query, ct)) return ValidationProblem(ModelState);
+        query.PublishedOnly = !CanManageCatalog();                          // Лаб. 09: products:read без керування — лише публічні
         var page = await movies.GetListAsync(query, ct);
         AddPaginationHeaders(page);
         return Ok(page);
@@ -44,7 +45,20 @@ public sealed class MoviesController(IMovieService movies, CatalogMetrics metric
     [ProducesResponseType<MovieDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MovieDto>> GetById(int id, CancellationToken ct)
-        => Ok(await movies.GetByIdAsync(id, ct));
+    {
+        var movie = await movies.GetByIdAsync(id, ct);
+        // Лаб. 09: неопублікований фільм бачать лише ті, хто керує каталогом; для інших його «немає» (404, а не 403)
+        if (!movie.IsPublished && !CanManageCatalog())
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Не знайдено", detail: $"Фільм {id} не знайдено");
+        return Ok(movie);
+    }
+
+    /// <summary>Керувати каталогом (бачити чернетки) може той, хто має products:update або products:publish.</summary>
+    private bool CanManageCatalog()
+    {
+        var granted = PermissionAuthorizationHandler.GrantedPermissions(User);
+        return granted.Contains(Permissions.Products.Update) || granted.Contains(Permissions.Products.Publish);
+    }
 
     /// <summary>Додати фільм. Повторне створення з тією самою назвою та роком — 409.</summary>
     [RequirePermission(Permissions.Products.Create)]
