@@ -1,0 +1,30 @@
+# Лаб. 10, Частина 3: відкриті налаштування. Паролі, рядки підключення і ключ JWT сюди НЕ потрапляють —
+# це Secrets, які створюються командою kubectl create secret (deploy/k8s/README.md).
+# Подвійне підкреслення = двокрапка в конфігурації .NET: services__catalog-api__http__0 -> services:catalog-api:http:0.
+# У такому самому форматі адреси передавав Aspire (Лаб. 05), тож код Gateway (YARP + service discovery) не змінюється.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  labels: { app: gateway, part-of: cinema-platform }
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  services__catalog-api__http__0: "http://catalog-api"        # DNS-ім'я Service catalog-api
+  services__booking-api__http__0: "http://booking-api"        # orders-api нашого домену (у ручному варіанті не розгорнуто)
+  services__reviews-api__http__0: "http://reviews-api"
+  services__aggregator__http__0: "http://aggregator"
+  services__auth-api__http__0: "http://auth-api"
+  services__payments-api__http__0: "http://payments-api"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-config
+  labels: { app: catalog-api, part-of: cinema-platform }
+data:
+  # Staging: демонстраційний кластер — сідінг каталогу дозволений (у Production він вимкнений кодом)
+  ASPNETCORE_ENVIRONMENT: "Staging"
+  Kestrel__Endpoints__http__Url: "http://+:8080"              # REST, HTTP/1.1 (appsettings.json слухає localhost:5280)
+  Kestrel__Endpoints__grpc__Url: "http://+:8081"              # gRPC, HTTP/2
+  Database__MigrateOnStartup: "true"
+  Database__SeedOnStartup: "true"

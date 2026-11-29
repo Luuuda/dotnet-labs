@@ -1,0 +1,75 @@
+# Лаб. 10: SQL Server для catalog-api (база CinemaCatalogEf): PVC + Deployment + Service. Пароль sa — Secret catalog-sql-secrets (README.md).
+# Демонстрація readiness: kubectl scale deploy/catalog-sql --replicas=0 -> поди catalog-api NotReady, без перезапуску.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalog-sql-data
+  labels: { app: catalog-sql, part-of: cinema-platform }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 2Gi }               # StorageClass hostpath Docker Desktop за замовчуванням
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-sql
+  labels: { app: catalog-sql, part-of: cinema-platform }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }                 # одна база — без двох екземплярів одночасно
+  selector:
+    matchLabels: { app: catalog-sql }
+  template:
+    metadata:
+      labels: { app: catalog-sql, part-of: cinema-platform }
+    spec:
+      containers:
+      - name: mssql
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: tds
+          containerPort: 1433
+        env:
+        - name: ACCEPT_EULA
+          value: "Y"
+        - name: MSSQL_PID
+          value: "Developer"
+        envFrom:
+        - secretRef:
+            name: catalog-sql-secrets          # MSSQL_SA_PASSWORD
+        readinessProbe:
+          tcpSocket: { port: 1433 }
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket: { port: 1433 }
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests: { cpu: 200m, memory: 1Gi }
+          limits: { memory: 2Gi }
+        volumeMounts:
+        - name: data
+          mountPath: /var/opt/mssql
+      securityContext:
+        fsGroup: 10001                         # користувач mssql у образі -> право запису в том
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: catalog-sql-data          # дані переживають scale 0 -> 1 (демонстрація readiness)
+---
+# Service: DNS-ім'я бази для catalog-api — catalog-sql (рядок підключення Server=catalog-sql,1433;...)
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-sql
+  labels: { app: catalog-sql, part-of: cinema-platform }
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-sql
+  ports:
+  - name: tds
+    port: 1433
+    targetPort: 1433

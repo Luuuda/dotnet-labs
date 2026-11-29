@@ -1,0 +1,47 @@
+# Лаб. 10, Частина 2: catalog-api з власного Dockerfile (Services/Catalog/CatalogService.Api/Dockerfile).
+#   docker build -t catalog-api:v1 -f Services/Catalog/CatalogService.Api/Dockerfile .
+#   kubectl apply -f deploy/k8s/catalog-api-deployment.yaml -f deploy/k8s/catalog-api-service.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  labels: { app: catalog-api, part-of: cinema-platform }
+spec:
+  replicas: 2                                  # Deployment підтримує 2 поди: видалений под одразу замінюється новим
+  selector:
+    matchLabels: { app: catalog-api }
+  template:
+    metadata:
+      labels: { app: catalog-api, part-of: cinema-platform }
+    spec:
+      containers:
+      - name: catalog-api
+        image: catalog-api:v1
+        imagePullPolicy: IfNotPresent          # локальний образ Docker Desktop, без реєстру
+        ports:
+        - name: http
+          containerPort: 8080                  # REST (Kestrel__Endpoints__Http__Url з ConfigMap)
+        - name: grpc
+          containerPort: 8081                  # gRPC для Aggregator (Лаб. 06)
+        envFrom:
+        - configMapRef:
+            name: catalog-config               # відкриті налаштування (configmap.yaml)
+        - secretRef:
+            name: catalog-secrets              # ConnectionStrings__CatalogDb, Jwt__SecretKey (kubectl create secret, README.md)
+        startupProbe:                          # /health/startup з Лаб. 07: міграції застосовано; до успіху liveness не діє
+          httpGet: { path: /health/startup, port: 8080 }
+          periodSeconds: 5
+          failureThreshold: 36                 # до 3 хв на старт (SQL Server у сусідньому поді може ще підніматися)
+        livenessProbe:                         # /health/live з Лаб. 07: лише процес; збій -> перезапуск контейнера
+          httpGet: { path: /health/live, port: 8080 }
+          periodSeconds: 10
+          timeoutSeconds: 2
+          failureThreshold: 3
+        readinessProbe:                        # /health/ready з Лаб. 07: SQL Server, міграції, Redis; збій -> под виключається з Service
+          httpGet: { path: /health/ready, port: 8080 }
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 2
+        resources:
+          requests: { cpu: 100m, memory: 192Mi }
+          limits: { memory: 512Mi }
