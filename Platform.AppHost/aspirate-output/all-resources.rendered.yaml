@@ -1,0 +1,899 @@
+# Лаб. 10: зведений вигляд aspirate-output — те, що створює `kubectl kustomize aspirate-output` (ConfigMap, Deployment,
+# StatefulSet, Service), БЕЗ об'єктів Secret: їхні значення aspirate зберігає зашифрованими й підставляє лише під час
+# aspirate apply. Файл для огляду; застосовується aspirate apply / kubectl apply -k, а не цей файл.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sql-env
+data:
+  "ACCEPT_EULA": "Y"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sql
+  labels:
+    app: sql
+spec:
+  serviceName: "sql"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sql
+  template:
+    metadata:
+      labels:
+        app: sql
+    spec:
+      containers:
+        - name: sql
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 1433
+          envFrom:
+            - configMapRef:
+                name: sql-env
+            - secretRef:
+                name: sql-secrets
+          volumeMounts:
+            - name: cinema-platform-sql-data
+              mountPath: /var/opt/mssql
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-sql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql
+spec:
+  type: ClusterIP
+  selector:
+    app: sql
+  ports:
+  - name: tcp
+    port: 1433
+    targetPort: 1433
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongo-env
+data:
+  "MONGO_INITDB_ROOT_USERNAME": "admin"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  labels:
+    app: mongo
+spec:
+  serviceName: "mongo"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo
+  template:
+    metadata:
+      labels:
+        app: mongo
+    spec:
+      containers:
+        - name: mongo
+          image: docker.io/library/mongo:8.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 27017
+          envFrom:
+            - configMapRef:
+                name: mongo-env
+            - secretRef:
+                name: mongo-extra-secrets
+          volumeMounts:
+            - name: cinema-platform-mongo-data
+              mountPath: /data/db
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-mongo-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+spec:
+  type: ClusterIP
+  selector:
+    app: mongo
+  ports:
+  - name: tcp
+    port: 27017
+    targetPort: 27017
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-env
+data: {}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  serviceName: "redis"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.6
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+          args:
+            - '-c'
+            - 'redis-server --requirepass $REDIS_PASSWORD --save 60 1'
+          ports:
+            - containerPort: 6379
+          envFrom:
+            - configMapRef:
+                name: redis-env
+            - secretRef:
+                name: redis-extra-secrets
+          volumeMounts:
+            - name: cinema-platform-redis-data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-redis-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+  - name: tcp
+    port: 6379
+    targetPort: 6379
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: messaging-env
+data:
+  "RABBITMQ_DEFAULT_USER": "guest"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: messaging
+  labels:
+    app: messaging
+spec:
+  serviceName: "messaging"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: messaging
+  template:
+    metadata:
+      labels:
+        app: messaging
+    spec:
+      containers:
+        - name: messaging
+          image: docker.io/library/rabbitmq:4.3-management
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          envFrom:
+            - configMapRef:
+                name: messaging-env
+            - secretRef:
+                name: messaging-extra-secrets
+          volumeMounts:
+            - name: cinema-platform-rabbitmq-data
+              mountPath: /var/lib/rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-rabbitmq-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: messaging
+spec:
+  type: ClusterIP
+  selector:
+    app: messaging
+  ports:
+  - name: tcp
+    port: 5672
+    targetPort: 5672
+  - name: management
+    port: 15672
+    targetPort: 15672
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identityserver-sql-env
+data:
+  "ACCEPT_EULA": "Y"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: identityserver-sql
+  labels:
+    app: identityserver-sql
+spec:
+  serviceName: "identityserver-sql"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identityserver-sql
+  template:
+    metadata:
+      labels:
+        app: identityserver-sql
+    spec:
+      containers:
+        - name: identityserver-sql
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 1433
+          envFrom:
+            - configMapRef:
+                name: identityserver-sql-env
+            - secretRef:
+                name: identityserver-sql-secrets
+          volumeMounts:
+            - name: cinema-platform-identityserver-sql-data
+              mountPath: /var/opt/mssql
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-identityserver-sql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identityserver-sql
+spec:
+  type: ClusterIP
+  selector:
+    app: identityserver-sql
+  ports:
+  - name: tcp
+    port: 1433
+    targetPort: 1433
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identityserver-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "HTTP_PORTS": "8080"
+  "IdentityServer__IssuerUri": "http://localhost:5010"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identityserver
+  labels:
+    app: identityserver
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identityserver
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: identityserver
+    spec:
+      containers:
+      - name: identityserver
+        image: identityserver:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: identityserver-env
+        - secretRef:
+            name: identityserver-extra-secrets
+        - secretRef:
+            name: identityserver-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identityserver
+spec:
+  type: ClusterIP
+  selector:
+    app: identityserver
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-env
+data:
+  "KC_BOOTSTRAP_ADMIN_USERNAME": "admin"
+  "KC_HEALTH_ENABLED": "true"
+  "KC_FEATURES": "opentelemetry"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak
+  labels:
+    app: keycloak
+spec:
+  serviceName: "keycloak"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.6
+          imagePullPolicy: IfNotPresent
+          args:
+            - 'start-dev'
+            - '--import-realm'
+          ports:
+            - containerPort: 8080
+            - containerPort: 9000
+          envFrom:
+            - configMapRef:
+                name: keycloak-env
+            - secretRef:
+                name: keycloak-extra-secrets
+          volumeMounts:
+            - name: cinema-platform-keycloak-data
+              mountPath: /opt/keycloak/data
+  volumeClaimTemplates:
+    - metadata:
+        name: cinema-platform-keycloak-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  type: ClusterIP
+  selector:
+    app: keycloak
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  - name: management
+    port: 9000
+    targetPort: 9000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-api-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "HTTP_PORTS": "8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-api
+  labels:
+    app: auth-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: auth-api
+    spec:
+      containers:
+      - name: auth-api
+        image: auth-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: auth-api-env
+        - secretRef:
+            name: auth-api-extra-secrets
+        - secretRef:
+            name: auth-api-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-api
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-api
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: booking-api-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "Kestrel__Endpoints__grpc__Url": "http://*:5181"
+  "Kestrel__Endpoints__http__Url": "http://*:5180"
+  "Database__ApplyScriptsOnStartup": "true"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking-api
+  labels:
+    app: booking-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: booking-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: booking-api
+    spec:
+      containers:
+      - name: booking-api
+        image: booking-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: grpc
+          containerPort: 5181
+        - name: http
+          containerPort: 5180
+        envFrom:
+        - configMapRef:
+            name: booking-api-env
+        - secretRef:
+            name: booking-api-extra-secrets
+        - secretRef:
+            name: booking-api-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-api
+spec:
+  type: ClusterIP
+  selector:
+    app: booking-api
+  ports:
+  - name: grpc
+    port: 5181
+    targetPort: 5181
+  - name: http
+    port: 5180
+    targetPort: 5180
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-api-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "Kestrel__Endpoints__grpc__Url": "http://*:5281"
+  "Kestrel__Endpoints__http__Url": "http://*:5280"
+  "Database__SeedOnStartup": "true"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  labels:
+    app: catalog-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: catalog-api
+    spec:
+      containers:
+      - name: catalog-api
+        image: catalog-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: grpc
+          containerPort: 5281
+        - name: http
+          containerPort: 5280
+        envFrom:
+        - configMapRef:
+            name: catalog-api-env
+        - secretRef:
+            name: catalog-api-extra-secrets
+        - secretRef:
+            name: catalog-api-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-api
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog-api
+  ports:
+  - name: grpc
+    port: 5281
+    targetPort: 5281
+  - name: http
+    port: 5280
+    targetPort: 5280
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reviews-api-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "Kestrel__Endpoints__grpc__Url": "http://*:5381"
+  "Kestrel__Endpoints__http__Url": "http://*:5380"
+  "REVIEWSDB_AUTHENTICATIONDATABASE": "admin"
+  "REVIEWSDB_AUTHENTICATIONMECHANISM": "SCRAM-SHA-256"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reviews-api
+  labels:
+    app: reviews-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reviews-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: reviews-api
+    spec:
+      containers:
+      - name: reviews-api
+        image: reviews-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: grpc
+          containerPort: 5381
+        - name: http
+          containerPort: 5380
+        envFrom:
+        - configMapRef:
+            name: reviews-api-env
+        - secretRef:
+            name: reviews-api-extra-secrets
+        - secretRef:
+            name: reviews-api-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reviews-api
+spec:
+  type: ClusterIP
+  selector:
+    app: reviews-api
+  ports:
+  - name: grpc
+    port: 5381
+    targetPort: 5381
+  - name: http
+    port: 5380
+    targetPort: 5380
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payments-api-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "HTTP_PORTS": "8080"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-api
+  labels:
+    app: payments-api
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: payments-api
+    spec:
+      containers:
+      - name: payments-api
+        image: payments-api:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: payments-api-env
+        - secretRef:
+            name: payments-api-extra-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments-api
+spec:
+  type: ClusterIP
+  selector:
+    app: payments-api
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aggregator-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "HTTP_PORTS": "8080"
+  "services__booking-api__grpc__0": "booking-api:5181"
+  "services__booking-api__http__0": "http://booking-api:5180"
+  "services__catalog-api__grpc__0": "catalog-api:5281"
+  "services__catalog-api__http__0": "http://catalog-api:5280"
+  "services__reviews-api__grpc__0": "reviews-api:5381"
+  "services__reviews-api__http__0": "http://reviews-api:5380"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "IdentityServer__ClientId": "aggregator_service"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aggregator
+  labels:
+    app: aggregator
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aggregator
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: aggregator
+    spec:
+      containers:
+      - name: aggregator
+        image: aggregator:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: aggregator-env
+        - secretRef:
+            name: aggregator-extra-secrets
+        - secretRef:
+            name: aggregator-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aggregator
+spec:
+  type: ClusterIP
+  selector:
+    app: aggregator
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-env
+data:
+  "OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY": "in_memory"
+  "ASPNETCORE_FORWARDEDHEADERS_ENABLED": "true"
+  "HTTP_PORTS": "8080"
+  "services__booking-api__grpc__0": "booking-api:5181"
+  "services__booking-api__http__0": "http://booking-api:5180"
+  "services__catalog-api__grpc__0": "catalog-api:5281"
+  "services__catalog-api__http__0": "http://catalog-api:5280"
+  "services__reviews-api__grpc__0": "reviews-api:5381"
+  "services__reviews-api__http__0": "http://reviews-api:5380"
+  "services__aggregator__http__0": "http://aggregator:8080"
+  "services__auth-api__http__0": "http://auth-api:8080"
+  "services__payments-api__http__0": "http://payments-api:8080"
+  "IdentityServer__Authority": "http://identityserver:8080"
+  "services__keycloak__http__0": "http://keycloak:8080"
+  "ASPNETCORE_ENVIRONMENT": "Staging"
+  "ASPNETCORE_URLS": "http://+:8080;"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    app: gateway
+spec:
+  minReadySeconds: 60
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+      - name: gateway
+        image: gateway:lab10
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: gateway-env
+        - secretRef:
+            name: gateway-extra-secrets
+      terminationGracePeriodSeconds: 180
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: gateway
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080

@@ -596,7 +596,7 @@ kubectl port-forward service/gateway 8080:8080   # http://localhost:8080/api/pro
 aspirate destroy -k docker-desktop               # перед Частиною 2
 ```
 
-`aspirate generate` будує Aspire-маніфест (`dotnet run --publisher manifest`) і образи 8 проєктів (`dotnet publish /t:PublishContainer`, `<ресурс>:lab10`). Потім він створює kustomize-маніфести в [Platform.AppHost/aspirate-output](Platform.AppHost/aspirate-output): 8 Deployment, 6 StatefulSet (SQL Server ×2, MongoDB, Redis, RabbitMQ, Keycloak), 14 ClusterIP Service, ConfigMap і Secret для кожного ресурсу.
+`aspirate generate` будує Aspire-маніфест (`dotnet run --publisher manifest`) і образи 8 проєктів (`dotnet publish /t:PublishContainer`, `<ресурс>:lab10`). Потім він створює kustomize-маніфести в [Platform.AppHost/aspirate-output](Platform.AppHost/aspirate-output): 8 Deployment, 6 StatefulSet (SQL Server ×2, MongoDB, Redis, RabbitMQ, Keycloak), 14 ClusterIP Service, ConfigMap і Secret для кожного ресурсу. Зведений вигляд усіх об'єктів без Secret — [all-resources.rendered.yaml](Platform.AppHost/aspirate-output/all-resources.rendered.yaml).
 
 Щоб модель AppHost коректно публікувалась у Kubernetes, додано [KubernetesPublishExtensions.cs](Platform.AppHost/KubernetesPublishExtensions.cs). Ці налаштування діють **лише в режимі публікації**, тож локальний `dotnet run` не змінився:
 
@@ -634,7 +634,15 @@ aspirate destroy -k docker-desktop               # перед Частиною 2
 ### 11.3. Частина 3: ConfigMap і Secret
 
 * [configmap.yaml](deploy/k8s/configmap.yaml): `gateway-config` (`ASPNETCORE_ENVIRONMENT`, `services__catalog-api__http__0: http://catalog-api` — той самий формат, у якому адреси передавав Aspire, тому код Gateway не змінено) і `catalog-config` (Kestrel на 8080 / 8081, міграції й сідінг).
-* Secrets створюються лише командою `kubectl create secret generic` ([deploy/k8s/README.md](deploy/k8s/README.md)): `catalog-secrets` (`ConnectionStrings__CatalogDb`, `Jwt__SecretKey`), `gateway-secrets` (`Jwt__SecretKey` — ключ підпису JWT з Лаб. 09), `catalog-sql-secrets`. Підключення — `envFrom: configMapRef / secretRef`.
+* Secrets створюються лише командою `kubectl create secret generic` (значення — зі змінних оточення, у YAML і git їх немає; повний сценарій — [deploy/k8s/README.md](deploy/k8s/README.md)):
+
+  ```powershell
+  kubectl create secret generic catalog-sql-secrets --from-literal=MSSQL_SA_PASSWORD="$env:SA_PASSWORD"
+  kubectl create secret generic catalog-secrets --from-literal=ConnectionStrings__CatalogDb="$env:CATALOG_DB" --from-literal=Jwt__SecretKey="$env:JWT_KEY"
+  kubectl create secret generic gateway-secrets --from-literal=Jwt__SecretKey="$env:JWT_KEY"
+  ```
+
+  Секрети: `catalog-secrets` (`ConnectionStrings__CatalogDb`, `Jwt__SecretKey`), `gateway-secrets` (`Jwt__SecretKey` — ключ підпису JWT з Лаб. 09), `catalog-sql-secrets`. Підключення — `envFrom: configMapRef / secretRef`.
 * Перевірка: `curl http://localhost:8080/api/products` → 401 без токена, 200 з JWT ([знімок](docs/lab10/screenshots/02-manual-pods-services-and-api-products.jpg)). У логах Gateway: `route products / cluster catalog (http://catalog-api/)` ([знімок](docs/lab10/screenshots/03-api-products-gateway-log.jpg)).
 * Зміна ConfigMap видна контейнеру лише після `kubectl rollout restart deploy/gateway`.
 * `kubectl get secret gateway-secrets -o yaml` показує значення в Base64, яке декодується в ключ.

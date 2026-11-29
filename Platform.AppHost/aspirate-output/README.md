@@ -7,6 +7,8 @@ Kustomize: кореневий `kustomization.yaml` збирає 14 ресурс�
 | gateway, aggregator, identityserver, auth-api, booking-api, catalog-api, reviews-api, payments-api | Deployment + Service | `<ресурс>:lab10` (`dotnet publish /t:PublishContainer`), `imagePullPolicy: IfNotPresent` |
 | sql, identityserver-sql, mongo, redis, messaging, keycloak | StatefulSet + Service + PVC | офіційні образи з AppHost |
 
+Зведений вигляд усіх об'єктів (14 ConfigMap, 8 Deployment, 6 StatefulSet, 14 Service — те, що створює `kubectl kustomize`, без Secret) — [all-resources.rendered.yaml](all-resources.rendered.yaml).
+
 ## Секретів у цій теці немає
 
 * `ConnectionStrings__*` і `MSSQL_SA_PASSWORD` aspirate шифрує паролем у `aspirate-state.json` і створює з них Secret під час `aspirate apply` (файли `.<ресурс>.secrets` — тимчасові).
