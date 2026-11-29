@@ -9,3 +9,8 @@ logs/
 TestResults/
 verify.log
 *.user
+# Лаб. 10: aspirate — стан з параметрами у відкритому вигляді, тимчасові файли секретів і Aspire-маніфест
+Platform.AppHost/aspirate-state.json
+Platform.AppHost/manifest.json
+Platform.AppHost/aspirate-output/**/.*.secrets
+aspire-manifest.json

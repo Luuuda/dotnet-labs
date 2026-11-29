@@ -1,0 +1,20 @@
+resources:
+- sql
+- mongo
+- redis
+- messaging
+- identityserver-sql
+- identityserver
+- keycloak
+- auth-api
+- booking-api
+- catalog-api
+- reviews-api
+- payments-api
+- aggregator
+- gateway
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+

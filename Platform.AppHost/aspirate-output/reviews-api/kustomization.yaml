@@ -1,0 +1,28 @@
+resources:
+- deployment.yaml
+- service.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+- name: reviews-api-env
+  literals:
+    - OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY=in_memory
+    - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+    - Kestrel__Endpoints__grpc__Url=http://*:5381
+    - Kestrel__Endpoints__http__Url=http://*:5380
+    - REVIEWSDB_AUTHENTICATIONDATABASE=admin
+    - REVIEWSDB_AUTHENTICATIONMECHANISM=SCRAM-SHA-256
+    - IdentityServer__Authority=http://identityserver:8080
+    - services__keycloak__http__0=http://keycloak:8080
+    - ASPNETCORE_ENVIRONMENT=Staging
+    - ASPNETCORE_URLS=http://+:8080;
+
+secretGenerator:
+- name: reviews-api-secrets
+  envs:
+  - .reviews-api.secrets
+- name: reviews-api-extra-secrets
+  envs:
+  - .reviews-api.extra.secrets
