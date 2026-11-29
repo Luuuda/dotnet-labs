@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Лаб. 09, Частина 2: Duende IdentityServer (OAuth 2.0 / OpenID Connect) з ASP.NET Identity і EF-сховищами
+       (ConfigurationStore, OperationalStore) на окремому SQL Server (база IdentityServerDb). UI — Quickstart UI
+       з шаблону Duende (duende-is-aspid): сторінки входу, consent, виходу (Pages/, wwwroot/).
+       Duende IdentityServer 8 потребує .NET 10 — тому цей проєкт, на відміну від сервісів, net10.0. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Platform.IdentityServer</RootNamespace>
+    <UserSecretsId>cinema-identityserver-lab09</UserSecretsId>
+    <NoWarn>$(NoWarn);IDE0130;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Duende.IdentityServer" Version="8.0.11" />
+    <PackageReference Include="Duende.IdentityServer.AspNetIdentity" Version="8.0.11" />
+    <PackageReference Include="Duende.IdentityServer.EntityFramework" Version="8.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.ServiceDefaults\Platform.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

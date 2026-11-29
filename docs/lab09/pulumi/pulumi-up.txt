@@ -1,0 +1,227 @@
+$ pulumi up --yes --skip-preview
+Updating (dev):
+    pulumi:pulumi:Stack cinema-keycloak-dev  running 'dotnet build -nologo .\infra\keycloak'
+    pulumi:pulumi:Stack cinema-keycloak-dev    Определение проектов для восстановления...
+@ updating....
+    pulumi:pulumi:Stack cinema-keycloak-dev    Все проекты обновлены для восстановления.
+    pulumi:pulumi:Stack cinema-keycloak-dev    Cinema.Keycloak -> .\infra\keycloak\bin\Debug\net9.0\Cinema.Keycloak.dll
+    pulumi:pulumi:Stack cinema-keycloak-dev  
+    pulumi:pulumi:Stack cinema-keycloak-dev  Сборка успешно завершена.
+    pulumi:pulumi:Stack cinema-keycloak-dev      Предупреждений: 0
+    pulumi:pulumi:Stack cinema-keycloak-dev  
+    pulumi:pulumi:Stack cinema-keycloak-dev  'dotnet build -nologo .\infra\keycloak' completed successfully
+@ updating.....
+
+@ updating....
+ +  pulumi:pulumi:Stack cinema-keycloak-dev creating (0s) 'dotnet build -nologo .\infra\keycloak' completed successfully
+@ updating....
+ +  pulumi:providers:keycloak keycloak creating (0s) 
+ +  pulumi:providers:keycloak keycloak created (0.01s) 
+ +  keycloak:index:Realm dev-realm-drivers creating (0s) 
+ +  keycloak:index:Realm dev-realm-drivers created (0.55s) 
+ +  keycloak:index:User user-john.manager creating (0s) 
+ +  keycloak:index:Role role-admin creating (0s) 
+ +  keycloak:index:Role role-manager creating (0s) 
+ +  keycloak:index:User user-alice creating (0s) 
+ +  keycloak:index:User user-dave creating (0s) 
+ +  keycloak:index:User user-bob creating (0s) 
+ +  keycloak:openid:ClientScope payments_mgmt creating (0s) 
+ +  keycloak:openid:Client payments-api creating (0s) 
+ +  keycloak:index:Role role-guest creating (0s) 
+ +  keycloak:openid:ClientScope reviews_mgmt creating (0s) 
+ +  keycloak:index:Role role-user creating (0s) 
+ +  keycloak:openid:Client orders.postman creating (0s) 
+ +  keycloak:openid:Client orders.swagger creating (0s) 
+ +  keycloak:openid:Client reviews-api creating (0s) 
+ +  keycloak:openid:ClientScope orders_mgmt creating (0s) 
+ +  keycloak:openid:ClientScope products_mgmt creating (0s) 
+ +  keycloak:openid:Client orders.bff creating (0s) 
+ +  keycloak:openid:Client aggregator creating (0s) 
+ +  keycloak:openid:Client products-api creating (0s) 
+ +  keycloak:openid:Client orders-api creating (0s) 
+ +  keycloak:index:User user-carol creating (0s) 
+ +  keycloak:index:Role role-admin created (0.07s) 
+ +  keycloak:index:Role role-manager created (0.12s) 
+ +  keycloak:openid:ClientScope payments_mgmt created (0.13s) 
+ +  keycloak:index:User user-john.manager created (0.22s) 
+ +  keycloak:index:UserRoles user-john.manager-roles creating (0s) 
+ +  keycloak:index:User user-alice created (0.26s) 
+ +  keycloak:index:User user-bob created (0.26s) 
+ +  keycloak:index:UserRoles user-alice-roles creating (0s) 
+ +  keycloak:openid:ClientScope reviews_mgmt created (0.27s) 
+ +  keycloak:index:User user-dave created (0.28s) 
+ +  keycloak:index:UserRoles user-bob-roles creating (0s) 
+ +  keycloak:openid:ClientScope orders_mgmt created (0.26s) 
+ +  keycloak:openid:ClientScope products_mgmt created (0.29s) 
+ +  keycloak:index:Role role-guest created (0.31s) 
+ +  keycloak:index:Role role-user created (0.31s) 
+@ updating....
+ +  keycloak:openid:Client reviews-api created (0.33s) 
+ +  keycloak:openid:Client orders.swagger created (0.35s) 
+ +  keycloak:openid:Client orders.postman created (0.36s) 
+ +  keycloak:openid:Client orders.bff created (0.35s) 
+ +  keycloak:index:UserRoles user-dave-roles creating (0s) 
+ +  keycloak:openid:Client aggregator created (0.35s) 
+ +  keycloak:openid:AudienceProtocolMapper reviews_mgmt-audience creating (0s) 
+    keycloak:openid:ClientDefaultScopes orders.swagger-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:index:UserRoles user-john.manager-roles created (0.18s) 
+ +  keycloak:openid:ClientDefaultScopes orders.swagger-default-scopes creating (0s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.swagger-roles-mapper creating (0s) 
+ +  keycloak:index:UserRoles user-alice-roles created (0.15s) 
+    keycloak:openid:ClientDefaultScopes orders.postman-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:ClientDefaultScopes orders.postman-default-scopes creating (0s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.postman-roles-mapper creating (0s) 
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.bff-roles-mapper creating (0s) 
+ +  keycloak:index:UserRoles user-bob-roles created (0.16s) 
+ +  keycloak:index:User user-carol created (0.41s) 
+    keycloak:openid:ClientDefaultScopes orders.bff-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:ClientDefaultScopes orders.bff-default-scopes creating (0s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:Client payments-api created (0.46s) 
+    keycloak:openid:ClientDefaultScopes aggregator-default-scopes  warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:Client products-api created (0.44s) 
+ +  keycloak:openid:ClientDefaultScopes aggregator-default-scopes creating (0s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:Client orders-api created (0.48s) 
+ +  keycloak:openid:AudienceProtocolMapper reviews_mgmt-audience created (0.11s) 
+ +  keycloak:index:UserRoles user-dave-roles created (0.16s) 
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.swagger-roles-mapper created (0.13s) 
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.postman-roles-mapper created (0.14s) 
+ +  keycloak:index:UserRoles user-carol-roles creating (0s) 
+ +  keycloak:openid:UserRealmRoleProtocolMapper orders.bff-roles-mapper created (0.14s) 
+ +  keycloak:openid:ClientDefaultScopes orders.swagger-default-scopes created (0.18s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:AudienceProtocolMapper payments_mgmt-audience creating (0s) 
+ +  keycloak:openid:ClientDefaultScopes orders.postman-default-scopes created (0.18s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-process creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-refund creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-read creating (0s) 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-admin creating (0s) 
+ +  keycloak:index:Role products-api-reader creating (0s) 
+ +  keycloak:openid:AudienceProtocolMapper products_mgmt-audience creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-create creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-delete creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-update creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-read creating (0s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-admin creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-publish creating (0s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-manager creating (0s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-guest creating (0s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-user creating (0s) 
+ +  keycloak:openid:AudienceProtocolMapper orders_mgmt-audience creating (0s) 
+ +  keycloak:index:Role orders-api-reader creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-approve creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-create creating (0s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-user creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-read creating (0s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-manager creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-update creating (0s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-admin creating (0s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-delete creating (0s) 
+ +  keycloak:openid:ClientDefaultScopes orders.bff-default-scopes created (0.23s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:openid:ClientDefaultScopes aggregator-default-scopes created (0.24s) warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+ +  keycloak:index:UserRoles user-carol-roles created (0.16s) 
+ +  keycloak:openid:AudienceProtocolMapper payments_mgmt-audience created (0.15s) 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-process created (0.16s) 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-refund created (0.17s) 
+ +  keycloak:openid:ClientAuthorizationScope payments-api-scope-payments-read created (0.18s) 
+ +  keycloak:openid:ClientRolePolicy payments-api-policy-admin created (0.21s) 
+ +  keycloak:index:Role products-api-reader created (0.22s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-create created (0.22s) 
+ +  keycloak:openid:AudienceProtocolMapper products_mgmt-audience created (0.22s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-delete created (0.23s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-update created (0.24s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-read created (0.25s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-admin created (0.27s) 
+ +  keycloak:openid:ClientAuthorizationScope products-api-scope-products-publish created (0.28s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-manager created (0.30s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-guest created (0.31s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-user created (0.32s) 
+ +  keycloak:openid:AudienceProtocolMapper orders_mgmt-audience created (0.32s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-approve created (0.34s) 
+ +  keycloak:index:Role orders-api-reader created (0.34s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-create created (0.35s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-user created (0.36s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-read created (0.37s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-manager created (0.39s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-update created (0.39s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-admin created (0.41s) 
+ +  keycloak:openid:ClientAuthorizationScope orders-api-scope-orders-delete created (0.41s) 
+ +  keycloak:openid:ClientAuthorizationResource payments-api-resource creating (0s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-reader creating (0s) 
+ +  keycloak:openid:ClientAuthorizationResource products-api-resource creating (0s) 
+ +  keycloak:index:Role role-platform-reader creating (0s) 
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-reader creating (0s) 
+ +  keycloak:openid:ClientAuthorizationResource orders-api-resource creating (0s) 
+ +  keycloak:openid:ClientAuthorizationResource payments-api-resource created (0.21s) 
+ +  keycloak:openid:ClientRolePolicy products-api-policy-reader created (0.20s) 
+ +  keycloak:openid:ClientAuthorizationResource products-api-resource created (0.16s) 
+@ updating....
+ +  keycloak:openid:ClientRolePolicy orders-api-policy-reader created (0.12s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-process creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-read creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-refund creating (0s) 
+ +  keycloak:openid:ClientAuthorizationResource orders-api-resource created (0.08s) 
+ +  keycloak:index:Role role-platform-reader created (0.14s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-update creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-delete creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-publish creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-create creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-read creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-update creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-delete creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-read creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-approve creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-process created (0.09s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-create creating (0s) 
+ +  keycloak:openid:ClientServiceAccountRealmRole aggregator-platform-reader creating (0s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-read created (0.10s) 
+ +  keycloak:openid:ClientAuthorizationPermission payments-api-perm-payments-refund created (0.11s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-update created (0.12s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-delete created (0.13s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-publish created (0.14s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-create created (0.16s) 
+ +  keycloak:openid:ClientAuthorizationPermission products-api-perm-products-read created (0.18s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-update created (0.13s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-delete created (0.15s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-read created (0.17s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-approve created (0.18s) 
+ +  keycloak:openid:ClientServiceAccountRealmRole aggregator-platform-reader created (0.21s) 
+ +  keycloak:openid:ClientAuthorizationPermission orders-api-perm-orders-create created (0.21s) 
+ +  pulumi:pulumi:Stack cinema-keycloak-dev created (2s) 
+Diagnostics:
+  keycloak:openid:ClientDefaultScopes (orders.bff-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.bff-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (orders.postman-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.postman-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (orders.swagger-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::orders.swagger-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+  keycloak:openid:ClientDefaultScopes (aggregator-default-scopes):
+    warning: urn:pulumi:dev::cinema-keycloak::keycloak:openid/clientDefaultScopes:ClientDefaultScopes::aggregator-default-scopes verification warning: Deprecated Resource: please use keycloak_client_scope_assignments instead; see its documentation for migration instructions
+
+Outputs:
+    AdminConsoleUrl: "http://localhost:8080/admin/master/console/#/DevRealmDrivers"
+    ClientIds      : {
+        aggregator    : "aggregator"
+        orders-api    : "orders-api"
+        orders.bff    : "orders.bff"
+        orders.postman: "orders.postman"
+        orders.swagger: "orders.swagger"
+        payments-api  : "payments-api"
+        products-api  : "products-api"
+    }
+    ClientSecrets  : [secret]
+    RealmUrl       : "http://localhost:8080/realms/DevRealmDrivers"
+    Users          : [
+        [0]: "alice (admin)"
+        [1]: "bob (manager)"
+        [2]: "john.manager (manager)"
+        [3]: "carol (user)"
+        [4]: "dave (guest)"
+    ]
+
+Resources:
+    + 83 created
+
+Duration: 4s
+
